@@ -1,73 +1,74 @@
 import cv2 as cv
+
 from config import NUM_ZONES
 from notes import NOTE_NAMES
 
 FONT = cv.FONT_HERSHEY_SIMPLEX
-# Couleurs en BGR (ordre OpenCV) : (ouverte, poing)
+WHITE = (255, 255, 255)
+GREEN = (0, 255, 0)
+YELLOW = (0, 255, 255)
+# BGR colors (OpenCV order): (open hand, fist)
 PITCH_COLORS = ((0, 255, 0), (255, 120, 255))
 VOLUME_COLORS = ((255, 0, 0), (255, 0, 255))
 
 
-def _draw_zone_lines(pFrame):
-    """Draw horizontal lines that divide the frame into configured zones."""
-    height, width = pFrame.shape[:2]
+def _draw_zone_lines(frame):
+    """Draw horizontal lines that divide the frame into NUM_ZONES zones."""
+    height, width = frame.shape[:2]
     for i in range(1, NUM_ZONES):
         y = int(i * height / NUM_ZONES)
-        cv.line(pFrame, (0, y), (width, y), (255, 255, 255), 1)
+        cv.line(frame, (0, y), (width, y), WHITE, 1)
 
 
-def _draw_hand(pFrame, pHand, pColors):
-    """Draw a hand marker using its normalized coordinates and state color."""
-    height, width = pFrame.shape[:2]
-    x = width - 1 - int(pHand.x * width)
-    y = int(pHand.y * height)
-    color = pColors[1] if pHand.is_fist else pColors[0]
-    cv.circle(pFrame, (x, y), 8, color, -1)
-
-
-def _draw_zone_labels(pFrame):
+def _draw_zone_labels(frame):
     """Write the note name at the left of each zone (zone 0 is at the bottom)."""
-    height = pFrame.shape[0]
+    height = frame.shape[0]
     for zone in range(NUM_ZONES):
-        row = NUM_ZONES - 1 - zone                    # row 0 = top of the screen
+        row = NUM_ZONES - 1 - zone  # row 0 = top of the screen
         y = int((row + 0.5) * height / NUM_ZONES)
-        cv.putText(pFrame, NOTE_NAMES[zone], (10, y + 6), FONT, 0.6, (255, 255, 255), 1)
+        cv.putText(frame, NOTE_NAMES[zone], (10, y + 6), FONT, 0.6, WHITE, 1)
 
 
-def draw_current_note(pFrame, pPitchZone):
-    """Show the note currently played, in large text at the top right."""
-    width = pFrame.shape[1]
-    text = NOTE_NAMES[pPitchZone] if pPitchZone is not None else "-"
-    (text_w, _), _ = cv.getTextSize(text, FONT, 2, 3)
-    cv.putText(pFrame, text, (width - text_w - 20, 60), FONT, 2, (0, 255, 255), 3)
+def _draw_hand(frame, hand, colors):
+    """Draw a hand marker on the flipped frame, colored by hand state."""
+    height, width = frame.shape[:2]
+    x = width - 1 - int(hand.x * width)  # hand.x comes from the unflipped image
+    y = int(hand.y * height)
+    color = colors[1] if hand.is_fist else colors[0]
+    cv.circle(frame, (x, y), 8, color, -1)
 
 
-def _hand_text(pName, pZone, pHand):
+def _hand_text(name, zone, hand):
     """Build the debug label for a hand and its current zone."""
-    state = "fist" if pHand.is_fist else "open"
-    note = f" [{NOTE_NAMES[pZone]}]" if pName == "Pitch" and pZone is not None else ""
-    numberFingers = pHand.how_many_fingers_up
-    return f"{pName} zone: {pZone} ({state}) fingers up: {numberFingers}"
+    state = "fist" if hand.is_fist else "open"
+    return f"{name} zone: {zone} ({state}) fingers up: {hand.how_many_fingers_up}"
 
 
-def draw_overlay(pFrame, pHands, pPitchZone, pVolumeZone):
+def draw_current_note(frame, pitch_zone):
+    """Show the note currently played, in large text at the top right."""
+    width = frame.shape[1]
+    text = NOTE_NAMES[pitch_zone] if pitch_zone is not None else "-"
+    (text_w, _), _ = cv.getTextSize(text, FONT, 2, 3)
+    cv.putText(frame, text, (width - text_w - 20, 60), FONT, 2, YELLOW, 3)
+
+
+def draw_overlay(frame, hands, pitch_zone, volume_zone):
     """
     Draw the complete debug overlay on an already flipped frame.
 
-    ``pPitchZone`` and ``pVolumeZone`` may be ``None`` when the corresponding
-    hand is not detected. The function only draws the supplied information.
+    ``pitch_zone`` and ``volume_zone`` may be ``None`` when the corresponding
+    hand is not detected.
     """
-    _draw_zone_lines(pFrame)
-    _draw_zone_labels(pFrame)
+    _draw_zone_lines(frame)
+    _draw_zone_labels(frame)
 
     lines = ["Press 'q' to quit", "Press 'd' to toggle debug mode"]
-    if pHands.pitch:
-        _draw_hand(pFrame, pHands.pitch, PITCH_COLORS)
-        lines.append(_hand_text("Pitch", pPitchZone, pHands.pitch))
-    if pHands.volume:
-        _draw_hand(pFrame, pHands.volume, VOLUME_COLORS)
-        lines.append(_hand_text("Volume", pVolumeZone, pHands.volume))
-
+    if hands.pitch:
+        _draw_hand(frame, hands.pitch, PITCH_COLORS)
+        lines.append(_hand_text("Pitch", pitch_zone, hands.pitch))
+    if hands.volume:
+        _draw_hand(frame, hands.volume, VOLUME_COLORS)
+        lines.append(_hand_text("Volume", volume_zone, hands.volume))
 
     for i, line in enumerate(lines):
-        cv.putText(pFrame, line, (50, 25 + i * 25), FONT, 0.6, (0, 255, 0), 2)
+        cv.putText(frame, line, (50, 25 + i * 25), FONT, 0.6, GREEN, 2)

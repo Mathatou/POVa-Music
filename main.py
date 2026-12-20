@@ -1,40 +1,40 @@
+import os
+import time
+
 import cv2 as cv
 import mediapipe as mp
-import time
-import os
-from config import DEBUG_MODE
-from tracking import HandTracker
-from display import draw_overlay, draw_current_note
-from zones import get_zone_index
-from measurements import delete_measurement_files, statistics, writeDataToCSV
 
-def RenderCamera():
+from config import DEBUG_MODE
+from display import draw_current_note, draw_overlay
+from measurements import MEASURES_DIR, delete_measurement_files, statistics, write_data_to_csv
+from tracking import HandTracker
+from zones import get_zone_index
+
+
+def render_camera():
     """
     Capture video from the camera, detect hands, and display the video with hand landmarks.
-    The function uses the HandTracker class to detect hands in real-time and draws circles on the
-    middle finger base of the detected hands. The video feed is displayed in a window, and
-    the user can exit the loop by pressing the 'q' key.
+
+    The HandTracker detects hands in real time. In debug mode, the overlay shows the
+    zones, the hands and the current note. Keys: 'q' quits, 'd' toggles debug mode,
+    'x' deletes the measurement files.
     """
-    global DEBUG_MODE
     debug = DEBUG_MODE
-    measureMode = False
+    measure_mode = False  # set to True by hand to save latency measurements on exit
     cap = cv.VideoCapture(0)
     if not cap.isOpened():
         print("Cannot open camera")
-        exit()
+        return
 
     tracker = HandTracker()
-    try: 
+    try:
         while True:
-            # print(tracker.get_hands())
-            # Capture frame-by-frame
             ret, frame = cap.read()
-            # if frame is read correctly ret is True
             if not ret:
                 print("Can't receive frame (stream end?). Exiting ...")
                 break
-            # print(f"capProp: {cap.get(cv.CAP_PROP_FPS)}")
-            # Convert the BGR image to RGB before processing.
+
+            # MediaPipe expects RGB, OpenCV captures BGR.
             rgb_frame = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
             tracker.detect(mp_image)
@@ -42,39 +42,41 @@ def RenderCamera():
 
             pitch_zone = get_zone_index(hands.pitch.y) if hands.pitch else None
             volume_zone = get_zone_index(hands.volume.y) if hands.volume else None
-            frame = cv.flip(frame, 1) #flip the frame horizontally
-            if debug is True:
+
+            frame = cv.flip(frame, 1)  # mirror view for the user
+            if debug:
                 draw_overlay(frame, hands, pitch_zone, volume_zone)
                 draw_current_note(frame, pitch_zone)
-            cv.imshow('MusicGen',frame)
+            cv.imshow("MusicGen", frame)
+
             key = cv.waitKey(1)
-            if key == ord('q'): #close on 'q' key
+            if key == ord("q"):
                 break
-            if key == ord('d'): #toggle debug mode on 'd' key
+            if key == ord("d"):
                 debug = not debug
                 print(f"Debug mode: {debug}")
-            if key == ord('x'): #delete all files in measures folder on 'x' key
+            if key == ord("x"):
                 delete_measurement_files()
-                measureMode = False
+                measure_mode = False
                 print("All files in measures folder deleted and none will be added.")
-    finally:    
-        # When everything done, release the capture
+    finally:
         cap.release()
-        if measureMode is True:
-            data = tracker.measurements
-            timeEnd = time.monotonic()*1000
-            duration = timeEnd - tracker.timeStart
-            duration /= 1000
-            print(f"Total duration: {duration:.2f} s")
-            print(f"Number of frames: {tracker.nbFrames}")
-            os.makedirs(os.path.join(os.getcwd(),'measures'), exist_ok=True)
-            writeDataToCSV([{'duration_ms': d} for d in tracker.measurements], 'measures/hand_landmarker_durations.csv')
-            statistics(data, tracker.nbFrames, duration)
+        if measure_mode:
+            duration_s = (time.monotonic() * 1000 - tracker.time_start) / 1000
+            print(f"Total duration: {duration_s:.2f} s")
+            print(f"Number of frames: {tracker.nb_frames}")
+            os.makedirs(MEASURES_DIR, exist_ok=True)
+            write_data_to_csv(
+                [{"duration_ms": d} for d in tracker.measurements],
+                os.path.join(MEASURES_DIR, "hand_landmarker_durations.csv"),
+            )
+            statistics(tracker.measurements, tracker.nb_frames, duration_s)
         tracker.close()
         cv.destroyAllWindows()
 
+
 def main():
-   RenderCamera()
+    render_camera()
 
 
 if __name__ == "__main__":

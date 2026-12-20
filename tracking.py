@@ -1,109 +1,119 @@
 import time
-
-import mediapipe as mp
 from dataclasses import dataclass
 from typing import Optional
-from config import PITCH_HAND, VOLUME_HAND, TASK_MODEL_PATH
+
+import mediapipe as mp
+
+from config import PITCH_HAND, TASK_MODEL_PATH, VOLUME_HAND
 from gestures import is_hand_closed
-import time
+
+MIDDLE_FINGER_MCP_INDEX = 9
+
 
 @dataclass
 class Hand:
     """
-    A dataclass representing a hand with its middle finger base coordinates and fist status.
+    A hand with its middle finger base coordinates and its shape.
+
     Attributes:
-        x (float): The x-coordinate of the middle finger base, normalized between 0 and 1.
-        y (float): The y-coordinate of the middle finger base, normalized between 0 and 1.
-        is_fist (bool): A boolean indicating whether the hand is in a fist position.
-        how_many_fingers_up (int): The number of fingers that are up (not in a fist position).
+        x (float): x-coordinate of the middle finger base, normalized between 0 and 1.
+        y (float): y-coordinate of the middle finger base, normalized between 0 and 1.
+        is_fist (bool): Whether the hand is closed into a fist.
+        how_many_fingers_up (int): Number of raised fingers (0 to 5).
     """
-    x : float
-    y : float
-    is_fist : bool
-    how_many_fingers_up : int
+    x: float
+    y: float
+    is_fist: bool
+    how_many_fingers_up: int
+
 
 @dataclass
-class Hands : 
+class Hands:
     """
-    A dataclass representing the detected hands for pitch and volume control.
+    The detected hands for pitch and volume control.
+
     Attributes:
-        pitch (Optional[Hand]): The detected pitch hand, or None if not detected.
-        volume (Optional[Hand]): The detected volume hand, or None if not detected.
+        pitch (Optional[Hand]): The pitch hand, or None if not detected.
+        volume (Optional[Hand]): The volume hand, or None if not detected.
     """
-    pitch  : Optional[Hand]
-    volume : Optional[Hand]
-      
+    pitch: Optional[Hand]
+    volume: Optional[Hand]
+
 
 class HandTracker:
     """
-    A class for tracking hands in a video stream.
-    This class uses MediaPipe's HandLandmarker to detect hands in real-time and provides
-    the coordinates of the middle finger base for each detected hand. It also determines if the hand is in a fist position.
+    Track hands in a video stream with MediaPipe's HandLandmarker (live stream mode).
+
+    Results arrive asynchronously in ``on_result``; ``get_hands`` turns the latest
+    result into a ``Hands`` object. The tracker also records the detection latency
+    of every frame in ``measurements``.
     """
+
     def __init__(self):
-        BaseOptions = mp.tasks.BaseOptions
-        HandLandmarker = mp.tasks.vision.HandLandmarker
-        HandLandmarkerOptions = mp.tasks.vision.HandLandmarkerOptions
-        VisionRunningMode = mp.tasks.vision.RunningMode
-        options = HandLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=TASK_MODEL_PATH),
-            running_mode=VisionRunningMode.LIVE_STREAM,
+        options = mp.tasks.vision.HandLandmarkerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=TASK_MODEL_PATH),
+            running_mode=mp.tasks.vision.RunningMode.LIVE_STREAM,
             num_hands=2,
             result_callback=self.on_result,
         )
-        self.landmarker = HandLandmarker.create_from_options(options)
+        self.landmarker = mp.tasks.vision.HandLandmarker.create_from_options(options)
         self.latest_result = None
         self.measurements = []
-        self.nbFrames = 0
-        self.timeStart = 0
-        self.doOnce = True
+        self.nb_frames = 0
+        self.time_start = 0.0  # set when the first frame is sent, in ms
         self._last_ts = -1
 
     def on_result(self, result, output_image: mp.Image, timestamp_ms: float):
+        """Store the latest detection result and record its latency."""
         self.latest_result = result
         duration = time.monotonic() * 1000 - timestamp_ms
         self.measurements.append(duration)
-        # print(f"HandLandmarker result received at {timestamp_ms} ms, duration: {duration:.2f} ms")
 
     def detect(self, mp_image):
         """
-        Detect hands in the given image.
+        Send an image to the landmarker. The result arrives later in ``on_result``.
+
         Args:
-            mp_image (mp.Image): The input image in mediapipe format.
-            timestamp_ms (int): The timestamp in milliseconds for the image.
+            mp_image (mp.Image): The input image in MediaPipe format.
         """
+        # MediaPipe requires strictly increasing timestamps.
         ts = time.perf_counter_ns() // 1000
         if ts <= self._last_ts:
             ts = self._last_ts + 1
         self._last_ts = ts
-        if self.doOnce is True:
-            self.timeStart = time.monotonic()*1000
-            self.doOnce = False
+        if self.nb_frames == 0:
+            self.time_start = time.monotonic() * 1000
         self.landmarker.detect_async(mp_image, ts)
-        self.nbFrames += 1
-        
+        self.nb_frames += 1
+
     def get_hands(self):
         """
-        Get the detected hands and their middle finger base coordinates.
+        Build the pitch and volume hands from the latest detection result.
+
         Returns:
-            Hands: A dataclass containing the pitch and volume hands with their coordinates.
+            Hands: The pitch and volume hands; each is None if not detected.
         """
         result = self.latest_result
-        pitch_hand = None
-        volume_hand = None            
         if result is None or not result.hand_landmarks:
             return Hands(pitch=None, volume=None)
+
+        pitch_hand = None
+        volume_hand = None
         for idx, hand_landmarks in enumerate(result.hand_landmarks):
-            handInfo = result.handedness[idx][0]
-            hand_label = handInfo.category_name
-            middleFingerBase = hand_landmarks[9]  # middle finger base landmark
-            isTheHandClosed, howManyFingersUp = is_hand_closed(pHand_landmarks=hand_landmarks)
+            hand_label = result.handedness[idx][0].category_name
+            middle_finger_base = hand_landmarks[MIDDLE_FINGER_MCP_INDEX]
+            is_fist, fingers_up = is_hand_closed(hand_landmarks)
+            hand = Hand(
+                x=middle_finger_base.x,
+                y=middle_finger_base.y,
+                is_fist=is_fist,
+                how_many_fingers_up=fingers_up,
+            )
             if hand_label == PITCH_HAND:
-                pitch_hand = Hand(x=middleFingerBase.x, y=middleFingerBase.y, is_fist = isTheHandClosed, how_many_fingers_up = howManyFingersUp)
+                pitch_hand = hand
             elif hand_label == VOLUME_HAND:
-                volume_hand = Hand(x=middleFingerBase.x, y=middleFingerBase.y, is_fist = isTheHandClosed, how_many_fingers_up = howManyFingersUp)
+                volume_hand = hand
         return Hands(pitch=pitch_hand, volume=volume_hand)
-    
+
     def close(self):
         self.landmarker.close()
-
