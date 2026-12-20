@@ -2,6 +2,7 @@
 
 ## Measurement conditions
 
+- **Code version:** commit `d771758` (2026-11-16), **before the merge of Hadrien's branch** (`e56010f`, 2026-11-17). In that version the timestamp was taken in `main.py` with `int(time.monotonic() * 1000)`, and `gestures.py` only detected the fist (no finger count). The overlay did not show the note names.
 - **Machine:** DELL Inspiron 16+ running Linux Mint
 - **Camera:** webcam, resolution: *1920 x 1080*. The driver reports 30 FPS (`CAP_PROP_FPS`).
 - **Debug mode:** enabled (the overlay is drawn on every frame)
@@ -64,6 +65,7 @@ For the end-to-end latency, this means that the interval of about 50 ms between 
 
 ### Limitations
 
+- The results come from the code before the merge of Hadrien's branch. After that merge, `detect` sent timestamps in microseconds instead of milliseconds, so any latency measured between the merge and the fix of the timestamp is wrong. The current code also counts raised fingers on every frame and draws more information on the overlay, so the measurements have to be repeated with it.
 - Only one machine has been tested. Results can change from one machine to another, regarding performance, camera resolution and camera FPS cap.
 - Each condition was measured once. An earlier session in the same condition (both hands, on battery) gave a median of about 66 ms, against 90 ms here, so the values vary from one session to another.
 - The sessions are short, and the first frames (model loading) were not discarded, which can inflate the maximum.
