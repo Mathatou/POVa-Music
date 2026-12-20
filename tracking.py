@@ -76,8 +76,9 @@ class HandTracker:
         Args:
             mp_image (mp.Image): The input image in MediaPipe format.
         """
-        # MediaPipe requires strictly increasing timestamps.
-        ts = time.perf_counter_ns() // 1000
+        # MediaPipe expects milliseconds and strictly increasing timestamps.
+        # Same clock as on_result (time.monotonic), so the latency is correct.
+        ts = time.monotonic_ns() // 1_000_000
         if ts <= self._last_ts:
             ts = self._last_ts + 1
         self._last_ts = ts
