@@ -1,0 +1,121 @@
+# Accuracy evaluation: fist vs. open hand
+
+This document evaluates how well the project tells a **fist** (chord) from an **open hand** (single note), as planned in the evaluation plan of [ProjectProposal.md](../ProjectProposal.md). It evaluates the existing code (`gestures.is_hand_closed`) without modifying it.
+
+## Measurement conditions
+
+- **Date:** 2026-12-21
+- **Script:** [`evaluate_gestures.py`](../evaluate_gestures.py)
+- **Code evaluated:** `is_hand_closed()` from `gestures.py`, as currently in the repository (fist detection + raised-finger count, after the merge of Hadrien's branch)
+- **Hand model:** `hand_landmarker.task` (the same file as the application), run in MediaPipe `IMAGE` mode with `num_hands=1`
+- **Machine:** Windows laptop (Rayan)
+- **Dataset:** HaGRID, sample version `hagrid-sample-30k-384p` (Hugging Face, `cj-mills/hagrid-sample-30k-384p`). The images are HaGRID images **downscaled to 384p**. The original download links of the official HaGRID subsample did not work.
+- **Classes and ground truth:**
+  - `fist` → expected `is_fist = True`
+  - `palm` → expected `is_fist = False`
+- **Sample size:** 300 images per class (600 in total), the first 300 of each annotation file (`ann_train_val/fist.json`, `ann_train_val/palm.json`)
+
+### Method
+
+For each image:
+
+1. The gesture hand is cropped using its HaGRID bounding box, with a margin of 25 % of the box size on each side. The second hand of the image (label `no_gesture`) is ignored.
+2. The crop is passed to the MediaPipe hand landmarker.
+3. If a hand is found, its 21 landmarks are passed to `is_hand_closed()`, and the prediction is compared with the class.
+4. If no hand is found, the image is counted as **not detected**.
+
+### Definitions
+
+- **Accuracy (detected hands):** correct predictions / images where a hand was detected. It measures the fist rule alone.
+- **Accuracy (all images):** correct predictions / all images, a non-detection counting as an error. It measures the whole system, as the user would experience it.
+- **Fist precision:** among the hands predicted as fist, the share that really are fists.
+- **Fist recall:** among the real fists that were detected, the share predicted as fist.
+
+## Results
+
+### Hand detection
+
+| Class | Images | Hand detected | Not detected | Detection rate |
+|---|---|---|---|---|
+| fist | 300 | 167 | 133 | 55.7 % |
+| palm | 300 | 272 | 28 | 90.7 % |
+| **Total** | **600** | **439** | **161** | **73.2 %** |
+
+### Confusion matrix (detected hands only)
+
+| | Predicted fist | Predicted palm |
+|---|---|---|
+| **True fist** | 62 | 105 |
+| **True palm** | 0 | 272 |
+
+### Metrics
+
+| Metric | Value |
+|---|---|
+| Accuracy (detected hands) | 76.08 % (334 / 439) |
+| Accuracy (all images) | 55.67 % (334 / 600) |
+| Fist precision | 100.00 % (62 / 62) |
+| Fist recall | 37.13 % (62 / 167) |
+| Palm precision | 72.15 % (272 / 377) |
+| Palm recall | 100.00 % (272 / 272) |
+
+Seen from the user, over all images of each class:
+
+| Gesture shown | Correct sound produced |
+|---|---|
+| Open hand → single note | 90.7 % (272 / 300) |
+| Fist → chord | 20.7 % (62 / 300) |
+
+The per-image details are in `evaluation/results.csv`, and the misclassified crops in `evaluation/errors/` (not included in the repository).
+
+## Analysis
+
+### The open hand works, the fist does not
+
+The open hand is never mistaken for a fist (0 false alarms), so a player who wants a single note gets it whenever the hand is detected. The fist is the weak point, for two reasons that add up.
+
+### 1. MediaPipe often does not find a fist
+
+44 % of the fists are not detected at all, against 9 % of the open hands. A fist has no spread fingers, so it has a less distinctive shape, and in 384p images the hand is only a few dozen pixels wide.
+
+### 2. The fist rule counts a raised finger too easily
+
+When a fist is detected, it is classified as an open hand in 105 cases out of 167 (63 %). `is_hand_closed()` returns `is_fist = True` only when **no** finger at all is counted as raised, so a single finger counted by mistake is enough to turn a fist into an open hand.
+
+The most likely suspect is the **thumb**, which uses a different rule from the other fingers (thumb tip compared with the thumb joint, relative to the index base). In a fist, the thumb often rests on the side of or across the fingers, which this rule can count as raised. The second possible cause is the `WRIST_THRESHOLD` of 1.0 for the other fingers.
+
+> To be completed: distribution of `fingers_up` for the fists predicted as palm (column `fingers_up` of `evaluation/results.csv`). Mostly 1 would confirm the thumb; higher values would point to the threshold.
+
+### Comparison with the baseline
+
+The project proposal uses as a reference the **99.7 %** accuracy reported on HaGRID by deep learning models (ResNet-34, graph neural networks). The two results are **not directly comparable**:
+
+| | Reference | This project |
+|---|---|---|
+| Method | Neural network trained on HaGRID | Hand-written geometric rule, no training |
+| Classes | 18 gestures | 2 states (fist / not fist) |
+| Images | Full HD | Downscaled to 384p |
+| Accuracy | 99.7 % | 76.1 % (detected hands), 55.7 % (all images) |
+
+The gap shows the limit of a simple rule: it is fast and needs no training, but it is not robust to the variety of fists in HaGRID (orientations, distance, thumb position, lighting).
+
+## Limitations
+
+- **Low resolution:** the 384p images make the hands much smaller than with the project's webcam (1920 x 1080), which probably increases the number of non-detections. The results are likely **pessimistic** for the detection part.
+- **Non-square crops:** MediaPipe warns that it works best with square images (`Using NORM_RECT without IMAGE_DIMENSIONS is only supported for the square ROI`). The crops are not square.
+- **One sample of 300 images per class**, taken in the order of the annotation files, from one run.
+- **Static images:** the application works on a video stream, where MediaPipe can follow a hand from one frame to the next. Detection on single photos can be harder.
+- **HaGRID gestures are not exactly the project's gestures:** a HaGRID `palm` faces the camera with fingers together, while a player may present the hand differently.
+
+## Next steps
+
+1. Re-run the evaluation with **square, upscaled crops**, to bring the test closer to the real webcam conditions, and report both results.
+2. Analyse the `fingers_up` column and the images in `evaluation/errors/`, and send the findings to Mathias (owner of `gestures.py`), who can decide whether to adjust the thumb rule or the threshold.
+3. After any change to `gestures.py`, re-run `evaluate_gestures.py` with the same parameters to measure the improvement.
+4. If possible, evaluate on full-resolution HaGRID images.
+
+## Reproducing the evaluation
+
+```powershell
+.venv\Scripts\python.exe evaluate_gestures.py --images <hagrid_folder> --annotations <hagrid_folder>\ann_train_val --limit 300
+```

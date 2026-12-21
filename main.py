@@ -4,8 +4,10 @@ import time
 import cv2 as cv
 import mediapipe as mp
 
+from audio import AudioEngine
 from config import DEBUG_MODE
 from display import draw_current_note, draw_overlay
+from notes import zone_to_frequency
 from measurements import MEASURES_DIR, delete_measurement_files, statistics, write_data_to_csv
 from tracking import HandTracker
 from zones import get_zone_index
@@ -27,6 +29,8 @@ def render_camera():
         return
 
     tracker = HandTracker()
+    engine = AudioEngine()
+    engine.start()
     try:
         while True:
             ret, frame = cap.read()
@@ -42,6 +46,15 @@ def render_camera():
 
             pitch_zone = get_zone_index(hands.pitch.y) if hands.pitch else None
             volume_zone = get_zone_index(hands.volume.y) if hands.volume else None
+
+            # Audio: pitch hand -> note (or chord if fist), volume hand -> amplitude (top = loud)
+            if hands.pitch is not None:
+                engine.set_frequency(zone_to_frequency(pitch_zone))
+                engine.set_chord(hands.pitch.is_fist)
+                engine.set_volume(1 - hands.volume.y if hands.volume else 0.5)
+                
+            else:
+                engine.silence()
 
             frame = cv.flip(frame, 1)  # mirror view for the user
             if debug:
@@ -60,6 +73,7 @@ def render_camera():
                 measure_mode = False
                 print("All files in measures folder deleted and none will be added.")
     finally:
+        engine.stop()
         cap.release()
         if measure_mode:
             duration_s = (time.monotonic() * 1000 - tracker.time_start) / 1000

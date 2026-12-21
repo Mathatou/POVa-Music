@@ -34,6 +34,34 @@ To update the dependencies later, run `z_updateLibs.sh` (or `z_updateLibs.bat`).
 | `d` | Toggle the debug overlay (zones, hands, current note) |
 | `x` | Delete the files in `measures/` |
 
+## Audio
+
+`audio.py` synthesizes the sound in real time: an open pitch hand plays a single note,
+a fist plays a major chord (root, major third, fifth) on that note. The vertical position
+of the volume hand sets the volume (loud at the top); with no pitch hand, the sound stops.
+
+To test the audio alone (plays a scale and a chord, prints the audio latency):
+
+```bash
+.venv/bin/python audio.py        # Windows: WASAPI host API (low latency)
+.venv/bin/python audio.py mme    # Windows: default MME host API, for comparison
+```
+
+On Windows, the engine uses WASAPI, which gives a much lower output latency than
+the default MME host API (23.5 ms against 104.5 ms on our test machine).
+
+## Evaluation
+
+Fist / open-hand accuracy on HaGRID (the images are not included in the repository):
+
+```bash
+.venv/bin/python evaluate_gestures.py --images <hagrid_folder> --annotations <hagrid_folder>/ann_train_val --limit 300
+```
+
+The script writes `evaluation/results.csv` and the misclassified crops in
+`evaluation/errors/`. Results:
+[GESTURE_ACCURACY_EVALUATION.md](documentation/GESTURE_ACCURACY_EVALUATION.md).
+
 ## Project structure
 
 | File | Role |
@@ -43,8 +71,10 @@ To update the dependencies later, run `z_updateLibs.sh` (or `z_updateLibs.bat`).
 | `gestures.py` | Fist detection and raised-finger count |
 | `zones.py` | Maps a vertical position to a zone (0 at the bottom) |
 | `notes.py` | Note names and zone-to-frequency conversion |
+| `audio.py` | Real-time audio engine (`numpy` synthesis, `sounddevice` output, note or chord) |
 | `display.py` | Debug overlay |
 | `measurements.py` | Latency statistics and CSV export |
+| `evaluate_gestures.py` | Fist / open-hand accuracy evaluation on HaGRID |
 | `config.py` | Settings (hand roles, number of zones, model path, debug mode) |
 
 Documentation is in [documentation/](documentation/).
