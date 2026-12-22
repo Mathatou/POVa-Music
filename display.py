@@ -55,7 +55,13 @@ def draw_current_note(frame, pitch_zone, octave_shift=0):
     (text_w, _), _ = cv.getTextSize(text, FONT, 2, 3)
     cv.putText(frame, text, (width - text_w - 20, 60), FONT, 2, YELLOW, 3)
 
-
+def draw_mode(frame, minor):
+    """Show the current mode at the top right, under the note."""
+    width = frame.shape[1]
+    text = "minor" if minor else "major"
+    (text_w, _), _ = cv.getTextSize(text, FONT, 0.8, 2)
+    cv.putText(frame, text, (width - text_w - 20, 95), FONT, 0.8, YELLOW, 2)
+    
 def draw_overlay(frame, hands, pitch_zone, volume_zone):
     """
     Draw the complete debug overlay on an already flipped frame.

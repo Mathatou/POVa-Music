@@ -6,7 +6,7 @@ import mediapipe as mp
 
 from audio import AudioEngine
 from config import DEBUG_MODE
-from display import draw_current_note, draw_overlay
+from display import draw_current_note, draw_mode, draw_overlay
 from notes import zone_to_frequency
 from octave import OctaveControl
 from measurements import MEASURES_DIR, delete_measurement_files, statistics, write_data_to_csv
@@ -33,7 +33,11 @@ def render_camera():
     octave = OctaveControl()
     engine = AudioEngine()
     engine.start()
+
     volume = 0.5
+    minor = False
+    prev_volume_fingers = None   # finger count of the volume hand on the previous frame
+    
     try:
         while True:
             ret, frame = cap.read()
@@ -46,6 +50,13 @@ def render_camera():
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
             tracker.detect(mp_image)
             hands = tracker.get_hands()
+
+            volume_fingers = hands.volume.how_many_fingers_up if hands.volume else None
+            if volume_fingers == 2 and prev_volume_fingers != 2:   # gesture just started
+                minor = not minor
+                engine.set_minor(minor)
+                print(f"Mode: {'minor' if minor else 'major'}")
+            prev_volume_fingers = volume_fingers
 
             pitch_zone = get_zone_index(hands.pitch.y) if hands.pitch else None
             volume_zone = get_zone_index(hands.volume.y) if hands.volume else None
@@ -67,6 +78,7 @@ def render_camera():
             if debug:
                 draw_overlay(frame, hands, pitch_zone, volume_zone)
                 draw_current_note(frame, pitch_zone, octave_shift)
+                draw_mode(frame, minor)
             cv.imshow("MusicGen", frame)
 
             key = cv.waitKey(1)
