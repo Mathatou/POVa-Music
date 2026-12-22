@@ -137,6 +137,23 @@ The project proposal uses as a reference the **99.7 %** accuracy reported on HaG
 
 The gap shows the limit of a simple rule: it is fast and needs no training, but it is not robust to the variety of fists in HaGRID (orientations, distance, thumb position, lighting).
 
+## Thumb up / thumb down (octave shift)
+
+`get_thumb_direction()` in `gestures.py` detects a thumb up or a thumb down of the volume hand, used to shift the octave. It compares the height of the **thumb tip** (landmark 4) with the **pinky base** (landmark 17), divided by the wrist-to-middle-base distance: above `+0.9` it is a thumb up, below `-0.9` a thumb down. The pinky base is used rather than the pinky tip, because the pinky tip is high in an open hand, which gave many false detections (about 45 % of the palms with a threshold of 0.7).
+
+The threshold was chosen on HaGRID images 300 and after of the classes `like` (thumb up), `dislike` (thumb down), `fist` and `palm`, then checked on the first 300 images of each class (same crop and MediaPipe settings as above, detected hands only):
+
+| Class | Hands | Thumb up | Thumb down | Nothing |
+|---|---|---|---|---|
+| `like` (thumb up) | 190 | **95.3 %** | 0.0 % | 4.7 % |
+| `dislike` (thumb down) | 184 | 0.5 % | **90.2 %** | 9.2 % |
+| `fist` | 167 | 0.0 % | 0.6 % | 99.4 % |
+| `palm` | 272 | 0.0 % | 0.4 % | 99.6 % |
+
+Requiring the four other fingers to be folded (with the `WRIST_THRESHOLD` rule) was also tested, but it rejected about two thirds of the thumbs up: in this sideways pose, the folded fingers are often counted as raised.
+
+In the application, the gesture must also be held for 5 consecutive frames (about 0.25 s) before the octave changes, which filters out the remaining isolated false detections.
+
 ## Limitations
 
 - **Low resolution:** the 384p images make the hands much smaller than with the project's webcam (1920 x 1080), which probably increases the number of non-detections. The results are likely **pessimistic** for the detection part.

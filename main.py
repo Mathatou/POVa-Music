@@ -8,6 +8,7 @@ from audio import AudioEngine
 from config import DEBUG_MODE
 from display import draw_current_note, draw_overlay
 from notes import zone_to_frequency
+from octave import OctaveControl
 from measurements import MEASURES_DIR, delete_measurement_files, statistics, write_data_to_csv
 from tracking import HandTracker
 from zones import get_zone_index
@@ -29,6 +30,7 @@ def render_camera():
         return
 
     tracker = HandTracker()
+    octave = OctaveControl()
     engine = AudioEngine()
     engine.start()
     try:
@@ -47,9 +49,12 @@ def render_camera():
             pitch_zone = get_zone_index(hands.pitch.y) if hands.pitch else None
             volume_zone = get_zone_index(hands.volume.y) if hands.volume else None
 
+            # Thumb up / down of the volume hand shifts the octave by one step
+            octave_shift = octave.update(hands.volume.thumb_direction if hands.volume else 0)
+
             # Audio: pitch hand -> note (or chord if fist), volume hand -> amplitude (top = loud)
             if hands.pitch is not None:
-                engine.set_frequency(zone_to_frequency(pitch_zone))
+                engine.set_frequency(zone_to_frequency(pitch_zone, octave_shift))
                 engine.set_chord(hands.pitch.is_fist)
                 engine.set_volume(1 - hands.volume.y if hands.volume else 0.5)
                 
@@ -59,7 +64,7 @@ def render_camera():
             frame = cv.flip(frame, 1)  # mirror view for the user
             if debug:
                 draw_overlay(frame, hands, pitch_zone, volume_zone)
-                draw_current_note(frame, pitch_zone)
+                draw_current_note(frame, pitch_zone, octave_shift)
             cv.imshow("MusicGen", frame)
 
             key = cv.waitKey(1)

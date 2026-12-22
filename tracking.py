@@ -5,7 +5,7 @@ from typing import Optional
 import mediapipe as mp
 
 from config import PITCH_HAND, TASK_MODEL_PATH, VOLUME_HAND
-from gestures import is_hand_closed
+from gestures import get_thumb_direction, is_hand_closed
 
 MIDDLE_FINGER_MCP_INDEX = 9
 
@@ -20,11 +20,13 @@ class Hand:
         y (float): y-coordinate of the middle finger base, normalized between 0 and 1.
         is_fist (bool): Whether the hand is closed into a fist.
         how_many_fingers_up (int): Number of raised fingers (0 to 5).
+        thumb_direction (int): 1 for a thumb up, -1 for a thumb down, 0 otherwise.
     """
     x: float
     y: float
     is_fist: bool
     how_many_fingers_up: int
+    thumb_direction: int
 
 
 @dataclass
@@ -109,6 +111,7 @@ class HandTracker:
                 y=middle_finger_base.y,
                 is_fist=is_fist,
                 how_many_fingers_up=fingers_up,
+                thumb_direction=get_thumb_direction(hand_landmarks),
             )
             if hand_label == PITCH_HAND:
                 pitch_hand = hand

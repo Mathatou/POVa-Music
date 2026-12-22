@@ -4,6 +4,7 @@ import math
 WRIST_INDEX = 0
 THUMB_TIP_INDEX = 4
 MIDDLE_MCP_INDEX = 9
+PINKY_MCP_INDEX = 17
 FINGER_TIP_INDICES = [4, 8, 12, 16, 20]
 
 # A finger is raised when its tip is farther from the wrist than
@@ -15,6 +16,15 @@ WRIST_THRESHOLD = 1.0
 # rests on the fingers, close to the middle of the hand. Value chosen on HaGRID
 # images (see documentation/GESTURE_ACCURACY_EVALUATION.md).
 THUMB_THRESHOLD = 0.7
+
+# Thumb up / down: the thumb tip is above (or below) the pinky base by more than
+# THUMB_DIRECTION_THRESHOLD times the wrist-to-middle-base distance.
+# The pinky base is used rather than the pinky tip, which is high in an open hand.
+# Value chosen on HaGRID images (see documentation/GESTURE_ACCURACY_EVALUATION.md).
+THUMB_DIRECTION_THRESHOLD = 0.9
+THUMB_UP = 1
+THUMB_DOWN = -1
+NO_THUMB_DIRECTION = 0
 
 
 def _dist_2d(a, b):
@@ -53,3 +63,27 @@ def is_hand_closed(hand_landmarks):
             fingers_up += 1
 
     return fingers_up == 0, fingers_up
+
+
+def get_thumb_direction(hand_landmarks):
+    """
+    Detect a thumb up or a thumb down.
+
+    Args:
+        hand_landmarks: The 21 MediaPipe landmarks of one hand.
+    Returns:
+        int: THUMB_UP (1), THUMB_DOWN (-1) or NO_THUMB_DIRECTION (0).
+    """
+    if not hand_landmarks:
+        return NO_THUMB_DIRECTION
+    hand_size = _dist_2d(hand_landmarks[MIDDLE_MCP_INDEX], hand_landmarks[WRIST_INDEX])
+    if hand_size == 0:
+        return NO_THUMB_DIRECTION
+
+    # y grows downward in the image, so a positive value means the thumb is above.
+    height = (hand_landmarks[PINKY_MCP_INDEX].y - hand_landmarks[THUMB_TIP_INDEX].y) / hand_size
+    if height > THUMB_DIRECTION_THRESHOLD:
+        return THUMB_UP
+    if height < -THUMB_DIRECTION_THRESHOLD:
+        return THUMB_DOWN
+    return NO_THUMB_DIRECTION
