@@ -33,6 +33,7 @@ def render_camera():
     octave = OctaveControl()
     engine = AudioEngine()
     engine.start()
+    volume = 0.5
     try:
         while True:
             ret, frame = cap.read()
@@ -54,10 +55,11 @@ def render_camera():
 
             # Audio: pitch hand -> note (or chord if fist), volume hand -> amplitude (top = loud)
             if hands.pitch is not None:
-                engine.set_frequency(zone_to_frequency(pitch_zone, octave_shift))
+                engine.set_frequency(zone_to_frequency(pitch_zone))
                 engine.set_chord(hands.pitch.is_fist)
-                engine.set_volume(1 - hands.volume.y if hands.volume else 0.5)
-                
+                if hands.volume is not None and not hands.volume.is_fist:
+                    volume = 1 - hands.volume.y   # only updated while the volume hand is open
+                engine.set_volume(volume)
             else:
                 engine.silence()
 
