@@ -5,10 +5,10 @@ import numpy as np
 import sounddevice as sd
 
 SAMPLE_RATE = 44100
-BLOCK_SIZE = 256          # samples per callback (~5.8 ms at 44.1 kHz)
-MAJOR_CHORD = (0, 4, 7)   # semitones above the root: root, major third, fifth
-SMOOTHING = 0.15          # fraction of the gap closed per block (avoids clicks)
-USE_WASAPI = True         # Windows only: much lower latency than the default MME host API
+BLOCK_SIZE = 256                      # samples per callback (~5.8 ms at 44.1 kHz)
+CHORD_INTERVALS = (0, 4, 7, 11, 14)   # semitones above the root: root, major third, fifth
+SMOOTHING = 0.15                      # fraction of the gap closed per block (avoids clicks)
+USE_WASAPI = True                     # Windows only: much lower latency than the default MME host API
 
 
 def find_output_device(use_wasapi=USE_WASAPI):
@@ -33,11 +33,11 @@ class AudioEngine:
         # Targets set by the main loop
         self._target_freq = 440.0
         self._target_volume = 0.0
-        self._chord = False
+        self._num_notes = 0
         # Current values used by the audio thread (smoothed toward the targets)
         self._freq = 440.0
         self._volume = 0.0
-        self._phases = np.zeros(len(MAJOR_CHORD))  # one phase per voice
+        self._phases = np.zeros(len(CHORD_INTERVALS))  # one phase per voice
         self.stream = sd.OutputStream(
             device=device,
             samplerate=sample_rate,
@@ -78,9 +78,10 @@ class AudioEngine:
         with self._lock:
             self._target_volume = float(np.clip(volume, 0.0, 1.0))
 
-    def set_chord(self, chord):
+    def set_notes(self, num_notes):
+        """Number of simultaneous notes (0 to 5) taken from the chord."""
         with self._lock:
-            self._chord = bool(chord)
+            self._num_notes = int(np.clip(num_notes, 0, len(CHORD_INTERVALS)))
 
     def silence(self):
         self.set_volume(0.0)
@@ -89,7 +90,7 @@ class AudioEngine:
     def render_block(self, frames):
         """Generate `frames` samples. Separated from the callback so it can be tested without a sound card."""
         with self._lock:
-            target_freq, target_volume, chord = self._target_freq, self._target_volume, self._chord
+            target_freq, target_volume, num_notes = self._target_freq, self._target_volume, self._num_notes
 
         # Linear ramp inside the block from the old value to the new one
         new_freq = self._freq + (target_freq - self._freq) * SMOOTHING * 4
@@ -98,7 +99,7 @@ class AudioEngine:
         volumes = np.linspace(self._volume, new_volume, frames, endpoint=False)
         self._freq, self._volume = new_freq, new_volume
 
-        intervals = MAJOR_CHORD if chord else MAJOR_CHORD[:1]
+        intervals = CHORD_INTERVALS[:num_notes]
         out = np.zeros(frames)
         for i, semitones in enumerate(intervals):
             freqs = freqs_root * 2 ** (semitones / 12)
@@ -106,7 +107,8 @@ class AudioEngine:
             phase = self._phases[i] + np.cumsum(2 * np.pi * freqs / self.sample_rate)
             out += np.sin(phase)
             self._phases[i] = phase[-1] % (2 * np.pi)
-        out /= len(intervals)  # keep the chord in [-1, 1]
+        if intervals:
+            out /= len(intervals)  # keep the chord in [-1, 1]
         return (out * volumes).astype(np.float32)
 
     def _callback(self, outdata, frames, time_info, status):
@@ -131,7 +133,7 @@ if __name__ == "__main__":
         engine.set_frequency(zone_to_frequency(zone))
         time.sleep(0.4)
     engine.set_frequency(zone_to_frequency(0))
-    engine.set_chord(True)
+    engine.set_notes(5)
     time.sleep(1.5)
     engine.silence()
     time.sleep(0.3)
