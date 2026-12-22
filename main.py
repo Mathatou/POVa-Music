@@ -55,7 +55,6 @@ def render_camera():
             if volume_fingers == 2 and prev_volume_fingers != 2:   # gesture just started
                 minor = not minor
                 engine.set_minor(minor)
-                print(f"Mode: {'minor' if minor else 'major'}")
             prev_volume_fingers = volume_fingers
 
             pitch_zone = get_zone_index(hands.pitch.y) if hands.pitch else None
