@@ -65,7 +65,7 @@ def render_camera():
 
             # Audio: pitch hand -> note (or chord if fist), volume hand -> amplitude (top = loud)
             if hands.pitch is not None:
-                engine.set_frequency(zone_to_frequency(pitch_zone))
+                engine.set_frequency(zone_to_frequency(pitch_zone, octave_shift))
                 engine.set_notes(hands.pitch.how_many_fingers_up)
                 if hands.volume is not None and not hands.volume.is_fist:
                     volume = 1 - hands.volume.y   # only updated while the volume hand is open
