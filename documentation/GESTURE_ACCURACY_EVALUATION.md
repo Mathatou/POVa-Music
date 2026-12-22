@@ -100,6 +100,30 @@ Number of raised fingers counted on the 105 fists predicted as open hands (colum
 
 Fixing the single-finger case alone would turn up to 67 of the 105 errors into correct predictions, which would raise the fist recall from 37 % to up to 77 % on detected hands. To confirm which finger is responsible, the evaluation can record, for each hand, which finger was counted as raised.
 
+### 3. Fix of the thumb rule (2026-12-22)
+
+Recording which finger was counted as raised confirmed the hypothesis: on the 105 fists predicted as open hands, the **thumb** was counted in 98 cases (alone in 61, with the index in 28).
+
+**New rule:** the thumb is raised when its tip is farther from the middle finger base (landmark 9) than `THUMB_THRESHOLD = 0.7` times the wrist-to-middle-base distance. In a fist, the thumb rests on the fingers, close to the middle of the hand; when it is raised, it moves away from it. The old rule (thumb tip farther from the index base than the thumb joint) was true for most fists.
+
+**Choice of the threshold:** several rules and thresholds were compared on **other images** of the same dataset (HaGRID images 300 and after of each annotation file: 838 detected fists, 1363 detected palms), so as not to tune the rule on the test images. The `like` class (thumbs up) was used to check that a really raised thumb is still counted. 0.7 is the best compromise: higher values recognize slightly more fists, but miss more raised thumbs.
+
+**Results with the new rule**, on the same 600 test images as above (same detections, only `is_hand_closed()` changed):
+
+| | Old rule | New rule |
+|---|---|---|
+| True fist → predicted fist | 62 / 167 | **114 / 167** |
+| True palm → predicted fist | 0 / 272 | 0 / 272 |
+| Fist recall (detected hands) | 37.1 % | **68.3 %** |
+| Accuracy (detected hands) | 76.1 % | **87.9 %** |
+| Accuracy (all images) | 55.7 % | **64.3 %** |
+| Fist → chord, seen from the user | 20.7 % | **38.0 %** |
+| Thumbs up (`like`) with the thumb counted as raised | 99.6 % | 91.1 % |
+
+The open hand is still never mistaken for a fist. `evaluation/results.csv` now contains the results of the new rule.
+
+**Remaining errors:** on the 53 fists still predicted as open hands, the thumb alone is counted in 9 cases, and the **index alone in 31 cases**. The next cause to study is therefore the `WRIST_THRESHOLD` of 1.0 for the index. The non-detections by MediaPipe (44 % of the fists) are unchanged, since they do not depend on the rule.
+
 ### Comparison with the baseline
 
 The project proposal uses as a reference the **99.7 %** accuracy reported on HaGRID by deep learning models (ResNet-34, graph neural networks). The two results are **not directly comparable**:

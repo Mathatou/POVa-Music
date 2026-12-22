@@ -2,15 +2,19 @@ import math
 
 # MediaPipe hand landmark indices
 WRIST_INDEX = 0
-THUMB_IP_INDEX = 3
 THUMB_TIP_INDEX = 4
-INDEX_MCP_INDEX = 5
 MIDDLE_MCP_INDEX = 9
 FINGER_TIP_INDICES = [4, 8, 12, 16, 20]
 
 # A finger is raised when its tip is farther from the wrist than
 # WRIST_THRESHOLD times the wrist-to-middle-base distance.
 WRIST_THRESHOLD = 1.0
+
+# The thumb is raised when its tip is farther from the middle finger base than
+# THUMB_THRESHOLD times the wrist-to-middle-base distance. In a fist, the thumb
+# rests on the fingers, close to the middle of the hand. Value chosen on HaGRID
+# images (see documentation/GESTURE_ACCURACY_EVALUATION.md).
+THUMB_THRESHOLD = 0.7
 
 
 def _dist_2d(a, b):
@@ -37,14 +41,13 @@ def is_hand_closed(hand_landmarks):
         print("Warning: Distance from wrist to middle finger base is zero. Cannot determine fist status.")
         return False, fingers_up
 
+    middle_mcp = hand_landmarks[MIDDLE_MCP_INDEX]
     for tip_index in FINGER_TIP_INDICES:
         tip = hand_landmarks[tip_index]
         if tip_index == THUMB_TIP_INDEX:
-            # The thumb bends differently from the other fingers. Comparing both
-            # thumb joints with the index MCP works for either hand orientation.
-            index_mcp = hand_landmarks[INDEX_MCP_INDEX]
-            thumb_ip = hand_landmarks[THUMB_IP_INDEX]
-            if _dist_2d(tip, index_mcp) > _dist_2d(thumb_ip, index_mcp):
+            # The thumb bends toward the palm, not toward the wrist, so it
+            # needs its own reference point.
+            if _dist_2d(tip, middle_mcp) / hand_size > THUMB_THRESHOLD:
                 fingers_up += 1
         elif _dist_2d(tip, wrist) / hand_size > WRIST_THRESHOLD:
             fingers_up += 1
