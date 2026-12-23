@@ -136,6 +136,7 @@ if __name__ == "__main__":
     engine = AudioEngine(use_wasapi="mme" not in sys.argv)
     engine.start()
     engine.set_volume(0.5)
+    engine.set_notes(1)
     for key, value in engine.describe().items():
         print(f"{key}: {value:.1f}" if isinstance(value, float) else f"{key}: {value}")
     for zone in [0, 2, 4, 5, 7, 9, 11]:

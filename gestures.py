@@ -27,10 +27,16 @@ THUMB_DOWN = -1
 NO_THUMB_DIRECTION = 0
 
 class StableValue:
-    """Accept a new value only after it has been observed for `frames` consecutive frames."""
+    """
+    Accept a new value only after it has been observed for `frames` consecutive frames.
 
-    def __init__(self, frames=3):
+    With accept_first=True, the first value after a reset is accepted immediately.
+    With accept_first=False, it must be confirmed too, and the value is None until then.
+    """
+
+    def __init__(self, frames=3, accept_first=True):
         self.frames = frames
+        self.accept_first = accept_first
         self.reset()
 
     def reset(self):
@@ -40,7 +46,7 @@ class StableValue:
         return None
 
     def update(self, raw):
-        if self.value is None:           # first observation: accept immediately
+        if self.value is None and self.accept_first:
             self.value = raw
         elif raw == self.value:
             self._candidate, self._count = None, 0

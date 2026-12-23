@@ -8,6 +8,7 @@ from audio import AudioEngine
 from config import DEBUG_MODE, STABLE_FRAMES
 from gestures import StableValue
 from display import draw_current_note, draw_mode, draw_overlay
+from mode import ModeControl
 from notes import zone_to_frequency
 from octave import OctaveControl
 from measurements import MEASURES_DIR, delete_measurement_files, statistics, write_data_to_csv
@@ -32,14 +33,14 @@ def render_camera():
 
     tracker = HandTracker()
     octave = OctaveControl()
+    mode = ModeControl()
     engine = AudioEngine()
     engine.start()
 
     volume = 0.5
-    minor = False
     pitch_fingers = StableValue(STABLE_FRAMES)
-    volume_fingers = StableValue(STABLE_FRAMES)
-    prev_vol_fingers = None
+    # The volume hand gives commands, so even its first count must be confirmed
+    volume_fingers = StableValue(STABLE_FRAMES, accept_first=False)
     
     try:
         while True:
@@ -64,11 +65,9 @@ def render_camera():
             else:
                 vol_fingers = volume_fingers.reset()
 
-            # mode toggle: on the (stable) transition to exactly 2 fingers
-            if vol_fingers == 2 and prev_vol_fingers != 2:      # gesture just started
-                minor = not minor
-                engine.set_minor(minor)
-            prev_vol_fingers = vol_fingers
+            # Two fingers of the volume hand switch between major and minor
+            minor = mode.update(vol_fingers)
+            engine.set_minor(minor)
 
             pitch_zone = get_zone_index(hands.pitch.y) if hands.pitch else None
             volume_zone = get_zone_index(hands.volume.y) if hands.volume else None
@@ -76,7 +75,7 @@ def render_camera():
             # Thumb up / down of the volume hand shifts the octave by one step
             octave_shift = octave.update(hands.volume.thumb_direction if hands.volume else 0)
 
-            # Audio: pitch hand -> note (or chord if fist), volume hand -> amplitude (top = loud)
+            # Audio: pitch hand -> note(s), one per raised finger, volume hand -> amplitude (top = loud)
             if hands.pitch is not None:
                 engine.set_frequency(zone_to_frequency(pitch_zone, octave_shift))
                 engine.set_notes(num_notes)
