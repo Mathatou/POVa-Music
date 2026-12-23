@@ -4,8 +4,9 @@ from typing import Optional
 
 import mediapipe as mp
 
-from config import PITCH_HAND, TASK_MODEL_PATH, VOLUME_HAND
+from config import PITCH_HAND, VOLUME_HAND
 from gestures import get_thumb_direction, is_hand_closed
+from model import get_model_path
 
 MIDDLE_FINGER_MCP_INDEX = 9
 
@@ -53,7 +54,7 @@ class HandTracker:
 
     def __init__(self):
         options = mp.tasks.vision.HandLandmarkerOptions(
-            base_options=mp.tasks.BaseOptions(model_asset_path=TASK_MODEL_PATH),
+            base_options=mp.tasks.BaseOptions(model_asset_path=get_model_path()),
             running_mode=mp.tasks.vision.RunningMode.LIVE_STREAM,
             num_hands=2,
             result_callback=self.on_result,

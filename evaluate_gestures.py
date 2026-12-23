@@ -21,8 +21,8 @@ from pathlib import Path
 import cv2 as cv
 import mediapipe as mp
 
-from config import TASK_MODEL_PATH
 from gestures import is_hand_closed
+from model import get_model_path
 
 CLASSES = {"fist": True, "palm": False}  # class name -> expected is_fist
 MARGIN = 0.25  # extra space around the HaGRID bbox, as a fraction of its size
@@ -58,7 +58,7 @@ def main():
 
     image_paths = find_images(args.images)
     options = mp.tasks.vision.HandLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=TASK_MODEL_PATH),
+        base_options=mp.tasks.BaseOptions(model_asset_path=get_model_path()),
         running_mode=mp.tasks.vision.RunningMode.IMAGE,
         num_hands=1,
     )

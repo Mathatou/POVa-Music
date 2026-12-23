@@ -17,6 +17,10 @@ echo Installing Python dependencies...
 python -m pip install -r requirements.txt
 if errorlevel 1 exit /b 1
 
+echo Downloading the hand model...
+python model.py
+if errorlevel 1 exit /b 1
+
 echo.
 set /p HAGRID="Download the HaGRID sample for the gesture evaluation (about 1 GB)? [y/N] "
 if /i "%HAGRID%"=="y" (

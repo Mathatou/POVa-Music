@@ -9,7 +9,9 @@ See [ProjectProposal.md](ProjectProposal.md) for the full project description.
 ## Setup
 
 The setup scripts create a virtual environment in `.venv` and install the Python
-dependencies from `requirements.txt`. They also offer to download the HaGRID sample (about
+dependencies from `requirements.txt`. They also download the MediaPipe hand model
+(`hand_landmarker.task`, 7.5 MB), which is not in the repository; if it is missing, the
+application downloads it at the first start. Finally, they offer to download the HaGRID sample (about
 1 GB), which is only needed for the evaluation.
 
 ### Linux and macOS
@@ -108,6 +110,7 @@ Sound synthesis (pitch, response time, continuity), without camera or sound card
 | `main.py` | Camera loop and keyboard controls |
 | `tracking.py` | MediaPipe hand tracking, `Hand` and `Hands` data classes |
 | `gestures.py` | Fist detection, raised-finger count, thumb up / down |
+| `model.py` | Downloads the MediaPipe hand model if it is missing |
 | `zones.py` | Maps a vertical position to a zone (0 at the bottom) |
 | `notes.py` | Note names and zone-to-frequency conversion (with octave shift) |
 | `octave.py` | Octave shift controlled by thumb up / down |

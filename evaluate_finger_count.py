@@ -20,9 +20,9 @@ from pathlib import Path
 import cv2 as cv
 import mediapipe as mp
 
-from config import TASK_MODEL_PATH
 from evaluate_gestures import OUT_DIR, crop_gesture_hand, find_images
 from gestures import is_hand_closed
+from model import get_model_path
 
 # HaGRID class -> number of raised fingers
 CLASSES = {"fist": 0, "one": 1, "peace": 2, "three": 3, "four": 4, "palm": 5}
@@ -35,7 +35,7 @@ def evaluate_class(class_name, images_dir, annotations_dir, limit):
     with open(Path(annotations_dir) / f"{class_name}.json", encoding="utf-8") as f:
         annotations = json.load(f)
     options = mp.tasks.vision.HandLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=TASK_MODEL_PATH),
+        base_options=mp.tasks.BaseOptions(model_asset_path=get_model_path()),
         running_mode=mp.tasks.vision.RunningMode.IMAGE,
         num_hands=1,
     )
@@ -80,6 +80,7 @@ def main():
     parser.add_argument("--limit", type=int, default=None, help="max images per class")
     args = parser.parse_args()
 
+    get_model_path()  # download it once, before starting the workers
     with ProcessPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(evaluate_class, c, args.images, args.annotations, args.limit)
                    for c in CLASSES]

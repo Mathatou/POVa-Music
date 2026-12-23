@@ -223,3 +223,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 /measures
+
+# Downloaded by model.py
+/hand_landmarker.task
+/hand_landmarker.part

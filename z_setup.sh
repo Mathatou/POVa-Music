@@ -12,6 +12,9 @@ echo "Upgrading pip into venv..."
 echo "Installing Python dependencies into venv..."
 .venv/bin/python -m pip install -r requirements.txt
 
+echo "Downloading the hand model..."
+.venv/bin/python model.py
+
 echo
 read -r -p "Download the HaGRID sample for the gesture evaluation (about 1 GB)? [y/N] " HAGRID || HAGRID=""
 if [[ "$HAGRID" == [yY] ]]; then
