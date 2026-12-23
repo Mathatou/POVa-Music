@@ -60,6 +60,7 @@ class HandTracker:
         )
         self.landmarker = mp.tasks.vision.HandLandmarker.create_from_options(options)
         self.latest_result = None
+        self.aspect = 1.0  # width / height of the camera image
         self.measurements = []
         self.nb_frames = 0
         self.time_start = 0.0  # set when the first frame is sent, in ms
@@ -78,6 +79,7 @@ class HandTracker:
         Args:
             mp_image (mp.Image): The input image in MediaPipe format.
         """
+        self.aspect = mp_image.width / mp_image.height
         # MediaPipe expects milliseconds and strictly increasing timestamps.
         # Same clock as on_result (time.monotonic), so the latency is correct.
         ts = time.monotonic_ns() // 1_000_000
@@ -105,13 +107,13 @@ class HandTracker:
         for idx, hand_landmarks in enumerate(result.hand_landmarks):
             hand_label = result.handedness[idx][0].category_name
             middle_finger_base = hand_landmarks[MIDDLE_FINGER_MCP_INDEX]
-            is_fist, fingers_up = is_hand_closed(hand_landmarks)
+            is_fist, fingers_up = is_hand_closed(hand_landmarks, self.aspect)
             hand = Hand(
                 x=middle_finger_base.x,
                 y=middle_finger_base.y,
                 is_fist=is_fist,
                 how_many_fingers_up=fingers_up,
-                thumb_direction=get_thumb_direction(hand_landmarks),
+                thumb_direction=get_thumb_direction(hand_landmarks, self.aspect),
             )
             if hand_label == PITCH_HAND:
                 pitch_hand = hand

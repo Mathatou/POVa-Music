@@ -5,11 +5,14 @@ WRIST_INDEX = 0
 THUMB_TIP_INDEX = 4
 MIDDLE_MCP_INDEX = 9
 PINKY_MCP_INDEX = 17
-FINGER_TIP_INDICES = [4, 8, 12, 16, 20]
+# (tip, middle joint) of the index, middle, ring and little fingers
+LONG_FINGERS = [(8, 6), (12, 10), (16, 14), (20, 18)]
 
-# A finger is raised when its tip is farther from the wrist than
-# WRIST_THRESHOLD times the wrist-to-middle-base distance.
-WRIST_THRESHOLD = 1.0
+# A long finger is raised when its tip is farther from the wrist than
+# FINGER_THRESHOLD times the distance from its own middle joint to the wrist.
+# A folded finger brings its tip back below this joint. Value chosen on HaGRID
+# images (see documentation/GESTURE_ACCURACY_EVALUATION.md).
+FINGER_THRESHOLD = 1.15
 
 # The thumb is raised when its tip is farther from the middle finger base than
 # THUMB_THRESHOLD times the wrist-to-middle-base distance. In a fist, the thumb
@@ -59,17 +62,23 @@ class StableValue:
             self._candidate, self._count = raw, 1
         return self.value
 
-def _dist_2d(a, b):
-    """Distance between two landmarks in the image plane (x, y only)."""
-    return math.dist((a.x, a.y), (b.x, b.y))
+def _dist_2d(a, b, aspect):
+    """
+    Distance between two landmarks in the image plane, in image heights.
+
+    MediaPipe divides x by the image width and y by the image height, so x is
+    multiplied by the aspect ratio (width / height) to get the same unit.
+    """
+    return math.hypot((a.x - b.x) * aspect, a.y - b.y)
 
 
-def is_hand_closed(hand_landmarks):
+def is_hand_closed(hand_landmarks, aspect=1.0):
     """
     Determine whether the hand is a fist, and count its raised fingers.
 
     Args:
         hand_landmarks: The 21 MediaPipe landmarks of one hand.
+        aspect (float): Width / height of the image given to MediaPipe.
     Returns:
         tuple[bool, int]: Whether the hand is a fist and the number of raised fingers.
     """
@@ -78,37 +87,38 @@ def is_hand_closed(hand_landmarks):
         return False, fingers_up
 
     wrist = hand_landmarks[WRIST_INDEX]
-    hand_size = _dist_2d(hand_landmarks[MIDDLE_MCP_INDEX], wrist)
+    middle_mcp = hand_landmarks[MIDDLE_MCP_INDEX]
+    hand_size = _dist_2d(middle_mcp, wrist, aspect)
     if hand_size == 0:
         print("Warning: Distance from wrist to middle finger base is zero. Cannot determine fist status.")
         return False, fingers_up
 
-    middle_mcp = hand_landmarks[MIDDLE_MCP_INDEX]
-    for tip_index in FINGER_TIP_INDICES:
-        tip = hand_landmarks[tip_index]
-        if tip_index == THUMB_TIP_INDEX:
-            # The thumb bends toward the palm, not toward the wrist, so it
-            # needs its own reference point.
-            if _dist_2d(tip, middle_mcp) / hand_size > THUMB_THRESHOLD:
-                fingers_up += 1
-        elif _dist_2d(tip, wrist) / hand_size > WRIST_THRESHOLD:
+    # The thumb bends toward the palm, not toward the wrist, so it needs its own
+    # reference point.
+    if _dist_2d(hand_landmarks[THUMB_TIP_INDEX], middle_mcp, aspect) / hand_size > THUMB_THRESHOLD:
+        fingers_up += 1
+    for tip_index, joint_index in LONG_FINGERS:
+        tip_dist = _dist_2d(hand_landmarks[tip_index], wrist, aspect)
+        joint_dist = _dist_2d(hand_landmarks[joint_index], wrist, aspect)
+        if tip_dist > FINGER_THRESHOLD * joint_dist:
             fingers_up += 1
 
     return fingers_up == 0, fingers_up
 
 
-def get_thumb_direction(hand_landmarks):
+def get_thumb_direction(hand_landmarks, aspect=1.0):
     """
     Detect a thumb up or a thumb down.
 
     Args:
         hand_landmarks: The 21 MediaPipe landmarks of one hand.
+        aspect (float): Width / height of the image given to MediaPipe.
     Returns:
         int: THUMB_UP (1), THUMB_DOWN (-1) or NO_THUMB_DIRECTION (0).
     """
     if not hand_landmarks:
         return NO_THUMB_DIRECTION
-    hand_size = _dist_2d(hand_landmarks[MIDDLE_MCP_INDEX], hand_landmarks[WRIST_INDEX])
+    hand_size = _dist_2d(hand_landmarks[MIDDLE_MCP_INDEX], hand_landmarks[WRIST_INDEX], aspect)
     if hand_size == 0:
         return NO_THUMB_DIRECTION
 

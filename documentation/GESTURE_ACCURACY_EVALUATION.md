@@ -124,6 +124,39 @@ The open hand is still never mistaken for a fist. `evaluation/results.csv` now c
 
 **Remaining errors:** on the 53 fists still predicted as open hands, the thumb alone is counted in 9 cases, and the **index alone in 31 cases**. The next cause to study is therefore the `WRIST_THRESHOLD` of 1.0 for the index. The non-detections by MediaPipe (44 % of the fists) are unchanged, since they do not depend on the rule.
 
+### 4. Fix of the long finger rule and of the aspect ratio (2026-12-23)
+
+Two changes in `gestures.py`. The numbers above describe the earlier versions.
+
+**New rule for the four long fingers:** a finger is raised when its tip is farther from the wrist than `FINGER_THRESHOLD = 1.15` times the distance from its own middle joint to the wrist. It replaces the fixed `WRIST_THRESHOLD`.
+
+**Aspect ratio:** MediaPipe divides x by the image width and y by the image height, so distances were distorted when the image was not square. x is now multiplied by width / height, in the application (camera image) and in the evaluation (crop).
+
+**Choice of the threshold:** on images 300 to 1099 of each class, without the people who appear in the test images. Results hardly change between 1.1 and 1.2, so the middle value was kept. `THUMB_THRESHOLD` (0.7) and `THUMB_DIRECTION_THRESHOLD` (0.9) are unchanged.
+
+**Results on the test images** (first 300 per class, detected hands only):
+
+| | Before | Old rule + aspect ratio | New rule + aspect ratio |
+|---|---|---|---|
+| Fist recall | 68.3 % (114 / 167) | 70.1 % (117 / 167) | **88.6 %** (148 / 167) |
+| Palm predicted as fist | 0 / 272 | 0 / 272 | 0 / 272 |
+| Exact finger count, 6 classes | 84.5 % (1202 / 1423) | 89.2 % (1269 / 1423) | **94.0 %** (1338 / 1423) |
+| Palm counted as 5 fingers | **99.3 %** (270 / 272) | 96.7 % (263 / 272) | 96.3 % (262 / 272) |
+| Thumb up / down recognized | 95.3 % / 90.2 % | - | **97.4 % / 94.6 %** |
+| Thumb gestures also counted as 2 fingers | 40 / 374 | 67 / 374 | **5 / 374** |
+
+**Check in webcam format:** the same crops were enlarged and placed in 1920 x 1080 images (one-off check, script not in the repository). Exact counts on detected hands:
+
+| Class | Before | After |
+|---|---|---|
+| `fist` | 84.9 % (157 / 185) | **94.1 %** (174 / 185) |
+| `three` | 83.6 % (184 / 220) | **89.1 %** (196 / 220) |
+| `palm` | 25.0 % (65 / 260) | **96.9 %** (252 / 260) |
+
+Before the fix, an open hand was usually counted as 4 fingers in this format, because the thumb looked folded.
+
+`evaluation/results.csv` and `evaluation/finger_count_results.csv` now contain the results of the new rule.
+
 ### Comparison with the baseline
 
 The project proposal uses as a reference the **99.7 %** accuracy reported on HaGRID by deep learning models (ResNet-34, graph neural networks). The two results are **not directly comparable**:
