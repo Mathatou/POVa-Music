@@ -111,7 +111,7 @@ The volume is $1-y$ for the right hand (Figure~\ref{fig:playing}). We call the l
 \textbf{Commands of the volume hand.} Besides its height, which sets the volume, the shape of the right hand gives three commands:
 \begin{itemize}\setlength{\itemsep}{0pt}
   \item \textbf{two raised fingers} switch between major and minor; the volume is frozen during this gesture;
-  \item \textbf{a thumb up or down} shifts the octave by one step up or down; The thumb direction is given by the vertical distance between the thumb tip and the base of the little finger, with a threshold of $0.9\,h$.
+  \item \textbf{a thumb up or down} shifts the octave by one step up or down. The thumb direction is given by the vertical distance between the thumb tip and the base of the little finger, with a threshold of $0.9\,h$.
   \item \textbf{a fist} locks the volume at its last value, so the player can then move or rest the hand.
 \end{itemize}
 
@@ -257,6 +257,10 @@ Our evaluation has limits: gestures were tested on still images rather than on o
   \item fade each note in and out to remove the clicks;
   \item ignore the two-finger command while a thumb command is detected.
 \end{enumerate}
+
+\section*{Use of AI tools}
+
+We used Claude Code, an AI coding assistant, in both the implementation and the experiments. \textbf{Implementation:} it cleaned up and documented existing code, and corrected the timestamps used to measure latency. It also found and corrected the repeated change of mode (Section~\ref{sec:user}), and wrote the final rule for the long fingers and the aspect ratio correction, after finding that defect (Section~\ref{sec:gestures}). \textbf{Experiments:} it wrote and ran the tests of the finger count, of the webcam format and of the sound synthesis, and chose the threshold of the long fingers on images separate from the test images. The user test was done by us, and we tried the final version with a webcam. \textbf{Documents:} it searched for related projects, drew the figures, and drafted this report and the poster from our code, notes and measurements.
 
 \section*{Code and reproducibility}
 

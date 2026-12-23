@@ -39,7 +39,7 @@ def draw_hand(ax, name, x0=0.0, y0=0.0, scale=1.0, flip=1, color=BLUE):
 
 
 def save(fig, name):
-    fig.savefig(IMG / f"{name}.pdf", bbox_inches="tight", pad_inches=0.03)
+    fig.savefig(IMG / f"{name}.pdf", bbox_inches="tight", pad_inches=0.03, transparent=True)
     plt.close(fig)
 
 
