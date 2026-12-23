@@ -26,6 +26,32 @@ THUMB_UP = 1
 THUMB_DOWN = -1
 NO_THUMB_DIRECTION = 0
 
+class StableValue:
+    """Accept a new value only after it has been observed for `frames` consecutive frames."""
+
+    def __init__(self, frames=3):
+        self.frames = frames
+        self.reset()
+
+    def reset(self):
+        self.value = None
+        self._candidate = None
+        self._count = 0
+        return None
+
+    def update(self, raw):
+        if self.value is None:           # first observation: accept immediately
+            self.value = raw
+        elif raw == self.value:
+            self._candidate, self._count = None, 0
+        elif raw == self._candidate:
+            self._count += 1
+            if self._count >= self.frames:
+                self.value = raw
+                self._candidate, self._count = None, 0
+        else:
+            self._candidate, self._count = raw, 1
+        return self.value
 
 def _dist_2d(a, b):
     """Distance between two landmarks in the image plane (x, y only)."""
