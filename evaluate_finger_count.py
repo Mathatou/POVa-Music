@@ -54,7 +54,7 @@ def evaluate_class(class_name, images_dir, annotations_dir, limit):
             result = landmarker.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
             counted = ""  # empty = no hand detected
             if result.hand_landmarks:
-                _, counted = is_hand_closed(result.hand_landmarks[0])
+                _, counted = is_hand_closed(result.hand_landmarks[0], rgb.shape[1] / rgb.shape[0])
             rows.append({"image_id": image_id, "class": class_name,
                          "true_count": CLASSES[class_name], "counted": counted})
     return rows

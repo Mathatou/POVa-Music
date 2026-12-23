@@ -89,7 +89,7 @@ def main():
                 rows.append({"image_id": image_id, "true": class_name, "detected": False,
                              "predicted": "", "fingers_up": ""})
                 continue
-            is_fist, fingers_up = is_hand_closed(result.hand_landmarks[0])
+            is_fist, fingers_up = is_hand_closed(result.hand_landmarks[0], crop.shape[1] / crop.shape[0])
             predicted = "fist" if is_fist else "palm"
             rows.append({"image_id": image_id, "true": class_name, "detected": True,
                          "predicted": predicted, "fingers_up": fingers_up})
