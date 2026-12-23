@@ -2,7 +2,7 @@
 \usepackage[margin=2.3cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern,microtype,amsmath,array,booktabs,graphicx,caption}
+\usepackage{lmodern,microtype,amsmath,array,booktabs,graphicx,caption,float}
 \usepackage[table]{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
@@ -36,7 +36,7 @@ Our proposal had two hand shapes: open hand for a single note, fist for a chord.
 
 Several projects share our goal of playing music with free hand movements. Table~\ref{tab:related} compares the closest ones with ours.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\footnotesize
 \begin{tabular}{@{}l*{1}{>{\raggedright}p{2.9cm}}>{\raggedright}p{4.3cm}>{\raggedright\arraybackslash}p{4.7cm}@{}}
 \toprule
@@ -68,7 +68,7 @@ AirGtr~\cite{airgtr} & webcam & number of fingers (5 notes) & note or chord, by 
 
 The program is written in Python. Figure~\ref{fig:pipeline} shows the processing chain. The hands are tracked by MediaPipe Hands~\cite{zhang2020}, which estimates 21 landmarks per hand from a single RGB image: a first network locates the palm, a second one places the landmarks. It runs asynchronously, so a slow detection never blocks the camera loop, and the sound is produced in a separate audio thread.
 
-\begin{figure}[h]
+\begin{figure}[H]
 \centering
 \begin{tikzpicture}[node distance=5mm, >=Latex, font=\footnotesize,
   b/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, inner xsep=5pt, fill=blue!6}]
@@ -90,25 +90,30 @@ f = 440\cdot 2^{(z-9)/12+s}\ \text{Hz}, \qquad s\in\{-2,\dots,2\}.
 \end{equation}
 The volume is $1-y$ for the right hand (Figure~\ref{fig:playing}). We call the left hand the \emph{pitch hand} and the right hand the \emph{volume hand}. The instrument can also be played with one hand: if the volume hand is absent, the last volume is kept. If the pitch hand is not detected, the sound fades out.
 
-\begin{figure}[h]
+\textbf{Finger count.} Distances are divided by the hand size $h$ (wrist to middle finger base), so the rules do not depend on the distance to the camera. One of the four long fingers is raised when its tip is farther than $1.0\,h$ from the wrist. The thumb folds towards the palm rather than the wrist, so it has its own rule: it is raised when its tip is farther than $0.7\,h$ from the middle finger base. A hand with no raised finger is a fist.
+
+\begin{figure}[H]
 \centering
 \includegraphics[width=.56\linewidth]{../poster/img/playing.pdf}
 \caption{Playing position. The camera image is mirrored, so the player sees the left hand on the left. The circles mark the points used for the pitch and the volume; the highlighted zone is the note played.}
 \label{fig:playing}
 \end{figure}
 
-\textbf{Finger count.} Distances are divided by the hand size $h$ (wrist to middle finger base), so the rules do not depend on the distance to the camera. One of the four long fingers is raised when its tip is farther than $1.0\,h$ from the wrist. The thumb folds towards the palm rather than the wrist, so it has its own rule: it is raised when its tip is farther than $0.7\,h$ from the middle finger base. A hand with no raised finger is a fist.
-
 \textbf{Notes and chords.} With $n$ raised fingers, the $n$ first notes of a ninth chord are played: 0, 4, 7, 11 and 14 semitones above the root in major mode, or 0, 3, 7, 10 and 14 in minor mode. One finger gives a single note, three a triad, and a fist gives silence (Figure~\ref{fig:gestures}).
 
-\begin{figure}[h]
+\begin{figure}[H]
 \centering
 \includegraphics[width=.9\linewidth]{../poster/img/gestures.pdf}
 \caption{Notes played for each finger count, in the C zone and in major mode. The hands are landmarks found by MediaPipe on HaGRID images, with the raised fingers in orange.}
 \label{fig:gestures}
 \end{figure}
 
-\textbf{Commands of the volume hand.} Two raised fingers switch between major and minor. A thumb up or down shifts the octave by one step. The thumb direction is the vertical distance between the thumb tip and the base of the little finger, with a threshold of $0.9\,h$. Closing this hand locks the volume at its last value, so the player can then move or rest it. The volume is also frozen while the hand shows two fingers.
+\textbf{Commands of the volume hand.} Besides its height, which sets the volume, the shape of the right hand gives three commands:
+\begin{itemize}\setlength{\itemsep}{0pt}
+  \item \textbf{two raised fingers} switch between major and minor; the volume is frozen during this gesture;
+  \item \textbf{a thumb up or down} shifts the octave by one step up or down; The thumb direction is given by the vertical distance between the thumb tip and the base of the little finger, with a threshold of $0.9\,h$.
+  \item \textbf{a fist} locks the volume at its last value, so the player can then move or rest the hand.
+\end{itemize}
 
 \textbf{Temporal filter.} A new finger count is accepted only after 3 consecutive identical frames, an idea that came from our user test (Section~\ref{sec:user}). While a change is pending, the volume stays frozen. When the pitch hand enters the image, its first count is accepted at once, so that the sound starts without delay. The first count of the volume hand must be confirmed, because it can trigger a command. An octave shift needs 5 frames. The pitch is not filtered, because this would delay every note.
 
@@ -123,7 +128,7 @@ The volume is $1-y$ for the right hand (Figure~\ref{fig:playing}). We call the l
 
 \textbf{Fist or open hand.} Our first thumb rule compared the distances of the thumb tip and the thumb joint to the index base. It recognised only 37\,\% of the detected fists, because the thumb was counted as raised in 98 of the 105 errors. Table~\ref{tab:fist} shows the gain with the current rule: from 37\,\% [30, 45] to 68\,\% [61, 75]. An open hand was never taken for a fist.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \begin{tabular}{lcc}
 \toprule
@@ -141,7 +146,7 @@ Accuracy, all images & 55.7\,\% (334/600) & \textbf{64.3\,\%} (386/600) \\
 
 \textbf{Finger count.} We extended the test to six HaGRID classes, one for each count from 0 to 5 (Table~\ref{tab:count}). On detected hands, the count is exact in 84.5\,\% of the cases [82.5, 86.3], and either exact or off by one finger in 96.4\,\%. Over all images, it is exact in 66.8\,\% of the cases [64.6, 68.9].
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \begin{tabular}{lrrrrrrrrr}
 \toprule
@@ -173,7 +178,7 @@ The other cause is detection: MediaPipe finds 79.1\,\% of the hands overall, but
 
 \textbf{Hand tracking.} We measured the time between sending an image to MediaPipe and receiving the result, with a 1080p webcam on a laptop (Table~\ref{tab:latency}). Each condition was recorded once, for 22 to 33 seconds, with the version of 16 November.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \begin{tabular}{lrrrr}
 \toprule
@@ -193,7 +198,7 @@ The laptop must be plugged in: on battery, the latency is 2 to 4 times higher an
 
 \textbf{From gesture to sound.} We did not measure the complete chain directly. Table~\ref{tab:budget} estimates it from the measured parts, for a plugged-in laptop. The tracking result of an image is read when the next one arrives, so tracking costs one full camera interval even if MediaPipe answers in 25\,ms.
 
-\begin{table}[h]
+\begin{table}[H]
 \centering\small
 \begin{tabular}{lr}
 \toprule
@@ -253,7 +258,7 @@ Our evaluation has limits: gestures were tested on still images rather than on o
 
 \section*{Code and reproducibility}
 
-\sloppy The code is available at \url{https://github.com/Mathatou/POVa-Music}. The script \texttt{setup\_hagrid.py} downloads the HaGRID sample. The results of Tables~\ref{tab:fist} (current rule) and~\ref{tab:count} are produced by \texttt{evaluate\_gestures.py} and \texttt{evaluate\_finger\_count.py}, and those on sound synthesis by \texttt{evaluate\_audio.py}.
+{\raggedright The code is available at \url{https://github.com/Mathatou/POVa-Music}. The script \texttt{setup\_hagrid.py} downloads the HaGRID sample. The results of Tables~\ref{tab:fist} (current rule) and~\ref{tab:count} are produced by \texttt{evaluate\_gestures.py} and \texttt{evaluate\_finger\_count.py}, and those on sound synthesis by \texttt{evaluate\_audio.py}.\par}
 
 \begin{thebibliography}{9}\small\raggedright\setlength{\itemsep}{1pt}
 \bibitem{cornell} A.~Logan, S.~Renganathan. \emph{Video-Based Polyphonic Theremin}. ECE~5725 project, Cornell University, 2020. \url{https://courses.ece.cornell.edu/ece5990/ECE5725_Fall2020_Projects/Dec_17_Demo/Theremin/html/index.html}
