@@ -38,7 +38,7 @@
 %%%% Column 1: goal, how to play, pipeline
 \begin{column}{.31\textwidth}
 
-\begin{block}{Goal}
+\begin{block}{Task}
 \begin{itemize}
 \item A musical instrument played \textbf{without touching anything}, with only a webcam and a laptop.
 \item Are the gestures recognised \textbf{correctly}?
@@ -57,7 +57,7 @@
 \end{itemize}
 \end{block}
 
-\begin{block}{Pipeline}
+\begin{block}{Our solution}
 \centering
 \begin{tikzpicture}[
     node distance=0.18cm,
@@ -94,16 +94,23 @@ Hand points found by the program on HaGRID images; fingers counted as raised in 
 \begin{columns}[T,totalwidth=\linewidth]
 
 \begin{column}{.315\linewidth}
+\begin{block}{Dataset: HaGRID}
+\begin{itemize}
+\item Public photos of hand gestures~\cite{Kapitanov:2024}.
+\item \textbf{Test}: 6 gestures $\times$ 300 photos.
+\item \textbf{Tuning}: other photos only.
+\end{itemize}
+\end{block}
+
 \begin{block}{Finger count: 94\,\% exact}
 \centering
 \includegraphics[width=.96\linewidth]{img/confusion}
 
 \raggedright\footnotesize
-\% of detected hands. HaGRID~\cite{Kapitanov:2024}, 6 gestures $\times$ 300 images.
+\% of detected hands.
 
 \normalsize\vspace{0.9em}
 \begin{itemize}
-\item A \textbf{rule per finger} and a correction of the image shape raised it from 84.5\,\%.
 \item MediaPipe misses 21\,\% of hands, and \textbf{44\,\% of fists}. Counting them as errors: 74.3\,\% exact.
 \end{itemize}
 \end{block}
@@ -126,31 +133,33 @@ Estimated from parts measured separately, on two computers. 10\,ms: \cite{Wessel
 \begin{block}{Sound}
 \begin{itemize}
 \item \textbf{In tune}: error below 0.001 cent on all 60 notes.
-\item \textbf{Smooth}: each note fades in or out over 20\,ms, to avoid clicks.
-\end{itemize}
-\end{block}
-\end{column}
-
-\begin{column}{.315\linewidth}
-\begin{block}{Conclusions}
-\begin{itemize}
-\item \textbf{It works in real time}, for slow melodies and chords.
-\item \textbf{Fingers counted reliably}, but closed hands are often not detected.
-\item \textbf{Next}: better fist detection, a faster camera, help on screen.
+\item \textbf{Light}: 5 notes computed in 0.07\,ms, for 5.3\,ms available.
 \end{itemize}
 \end{block}
 
 \begin{block}{User test}
 \begin{itemize}
-\item One person, no instructions: \textbf{lost at first}, then found the main controls alone.
+\item One person, no instructions: \textbf{lost at first}, then learnt alone.
 \item Mode changed by accident: their idea became our \textbf{3-frame filter}.
 \end{itemize}
 \end{block}
+\end{column}
 
-\begin{block}{Limitations}
+\begin{column}{.315\linewidth}
+\begin{block}{Main challenges}
 \begin{itemize}
-\item Tested on photos, not on our video.
-\item Informal test with one user only.
+\item \textbf{Folded fingers counted as raised}: one rule per finger. Fists recognised: 37\,\% $\rightarrow$ 89\,\%.
+\item \textbf{Wide image distorts distances}: we correct its shape. Open hands counted as 5: 25\,\% $\rightarrow$ 97\,\% (1080p test).
+\item \textbf{Accidental commands}: a gesture must last 3 frames.
+\item \textbf{Jumps in the sound}: each note fades over 20\,ms.
+\end{itemize}
+\end{block}
+
+\begin{block}{Conclusions}
+\begin{itemize}
+\item \textbf{It works in real time}, for slow melodies and chords.
+\item \textbf{Limits}: closed hands often not detected on HaGRID.
+\item \textbf{Next}: better fist detection, a faster camera, help on screen.
 \end{itemize}
 \end{block}
 
