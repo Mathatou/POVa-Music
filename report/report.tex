@@ -117,7 +117,7 @@ The volume is $1-y$ for the right hand (Figure~\ref{fig:playing}). We call the l
 
 \textbf{Temporal filter.} A new finger count is accepted only after 3 consecutive identical frames, an idea that came from our user test (Section~\ref{sec:user}). While a change is pending, the volume stays frozen. When the pitch hand enters the image, its first count is accepted at once, so that the sound starts without delay. The first count of the volume hand must be confirmed, because it can trigger a command. An octave shift needs 5 frames. The pitch is not filtered, because this would delay every note.
 
-\textbf{Sound synthesis.} Each note is a sine wave computed in blocks of 256 samples. The phase is kept from one block to the next, and frequency and volume move gradually to their new values. On Windows we use the WASAPI interface, whose output latency on our test machine is 23.5\,ms, against 104.5\,ms for the default one (MME).
+\textbf{Sound synthesis.} Each note is a sine wave computed in blocks of 256 samples. The phase is kept from one block to the next, and frequency and volume move gradually to their new values. When the number of notes changes, each note fades in or out over 20\,ms. On Windows we use the WASAPI interface, whose output latency on our test machine is 23.5\,ms, against 104.5\,ms for the default one (MME).
 
 \section{Experiments and results}
 
@@ -228,7 +228,7 @@ We tested the synthesis alone, by computing its signal without a sound card at 4
   \item \textbf{Pitch:} over the 60 playable notes, the error is below 0.001 cent (a semitone is 100 cents).
   \item \textbf{Transitions:} the longest pitch change (C to B) takes 32\,ms to come within 5 cents of the new note. The volume takes 80\,ms to reach 90\,\% of its target.
   \item \textbf{Computation:} a block of 5 notes takes 0.07\,ms on average, for 5.3\,ms available.
-  \item \textbf{Defect found:} when the finger count changes, notes start and stop without a fade. At full volume the signal can jump by 1.33 between two samples (5 notes to 1), against 0.03 for a steady note. Such jumps typically produce audible clicks.
+  \item \textbf{Defect corrected:} at first, notes started and stopped without a fade when the finger count changed. At full volume the signal could jump by 1.33 between two samples (5 notes to 1), which typically produces an audible click. Each note now fades in or out over 20\,ms. The largest step falls to 0.05, close to the 0.03 of a steady note.
 \end{itemize}
 
 \subsection{User test}
@@ -249,18 +249,17 @@ We also replayed short sequences of finger counts through the program's filter. 
 
 We built a complete instrument that runs in real time on a laptop with an ordinary webcam. It plays accurate notes over five octaves, with chords of up to five notes and two modes. When a hand is detected, its raised fingers are counted exactly in 94\,\% of our test images. A user discovered the main controls without help, but was lost at first. The other weak points are the closed hand, which MediaPipe often misses, and a delay of about 100\,ms for a note and 200\,ms for a chord change.
 
-Our evaluation has limits: gestures were tested on still images rather than on our own video, latency was measured in one session per condition on an earlier version, and the user test was informal, with a single person. The results suggest five improvements, in this order:
+Our evaluation has limits: gestures were tested on still images rather than on our own video, latency was measured in one session per condition on an earlier version, and the user test was informal, with a single person. The results suggest four improvements, in this order:
 \begin{enumerate}\setlength{\itemsep}{0pt}
   \item detect closed hands more often, for example by lowering the detection threshold of MediaPipe or by training a detector on more fists;
   \item use a camera that really delivers 30 or 60 images per second, which shortens every step that waits for an image, including the filter;
   \item show the role of each hand and the available gestures on the screen, to help beginners;
-  \item fade each note in and out to remove the clicks;
   \item ignore the two-finger command while a thumb command is detected.
 \end{enumerate}
 
 \section*{Use of AI tools}
 
-We used Claude Code, an AI coding assistant, in both the implementation and the experiments. \textbf{Implementation:} it cleaned up and documented existing code, and corrected the timestamps used to measure latency. It also found and corrected the repeated change of mode (Section~\ref{sec:user}), and wrote the final rule for the long fingers and the aspect ratio correction, after finding that defect (Section~\ref{sec:gestures}). \textbf{Experiments:} it wrote and ran the tests of the finger count, of the webcam format and of the sound synthesis, and chose the threshold of the long fingers on images separate from the test images. The user test was done by us, and we tried the final version with a webcam. \textbf{Documents:} it searched for related projects, drew the figures, and drafted this report and the poster from our code, notes and measurements.
+We used Claude Code, an AI coding assistant, in both the implementation and the experiments. \textbf{Implementation:} it cleaned up and documented existing code, and corrected the timestamps used to measure latency. It also found and corrected the repeated change of mode (Section~\ref{sec:user}), and wrote the final rule for the long fingers, the aspect ratio correction, after finding that defect (Section~\ref{sec:gestures}), and the fade of the notes. \textbf{Experiments:} it wrote and ran the tests of the finger count, of the webcam format and of the sound synthesis, and chose the threshold of the long fingers on images separate from the test images. The user test was done by us, and we tried the final version with a webcam. \textbf{Documents:} it searched for related projects, drew the figures, and drafted this report and the poster from our code, notes and measurements.
 
 \section*{Code and reproducibility}
 

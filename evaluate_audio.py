@@ -5,7 +5,7 @@ Usage (from the project folder):
     python evaluate_audio.py
 
 Prints the pitch error over all playable notes, the time needed to reach a new
-pitch or volume, the waveform jump when the number of notes changes, and the
+pitch or volume, the largest waveform step when the number of notes changes, and the
 computation time of a block.
 """
 import threading
@@ -31,6 +31,7 @@ def make_engine(freq=440.0, volume=1.0, notes=1):
     engine._volume = engine._target_volume = volume
     engine._num_notes, engine._minor = notes, False
     engine._phases = np.zeros(len(MAJOR_INTERVALS))
+    engine._gains = (np.arange(len(MAJOR_INTERVALS)) < notes).astype(float)
     return engine
 
 
@@ -76,7 +77,7 @@ def response_times():
 
 
 def waveform_jumps(trials=200):
-    """Largest jump between two blocks when the number of notes changes (full volume)."""
+    """Largest step between two samples when the number of notes changes (full volume)."""
     for before, after in [(1, 1), (3, 4), (1, 5), (1, 0), (5, 1)]:
         worst = 0.0
         for trial in range(trials):
@@ -84,7 +85,9 @@ def waveform_jumps(trials=200):
             for _ in range(5 + trial):
                 last = engine.render_block(BLOCK_SIZE)
             engine.set_notes(after)
-            worst = max(worst, abs(float(engine.render_block(BLOCK_SIZE)[0] - last[-1])))
+            # 10 blocks (53 ms) contain the whole change
+            signal = np.concatenate([last[-1:]] + [engine.render_block(BLOCK_SIZE) for _ in range(10)])
+            worst = max(worst, np.abs(np.diff(signal)).max())
         print(f"Jump {before} -> {after} notes: {worst:.2f}")
 
 

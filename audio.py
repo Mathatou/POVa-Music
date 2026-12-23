@@ -9,6 +9,7 @@ BLOCK_SIZE = 256                      # samples per callback (~5.8 ms at 44.1 kH
 MAJOR_INTERVALS = (0, 4, 7, 11, 14)   # major 9th
 MINOR_INTERVALS = (0, 3, 7, 10, 14)   # minor 9th
 SMOOTHING = 0.15                      # fraction of the gap closed per block (avoids clicks)
+FADE_MS = 20                          # time for a note to fade in or out (avoids clicks)
 USE_WASAPI = True                     # Windows only: much lower latency than the default MME host API
 
 
@@ -40,6 +41,7 @@ class AudioEngine:
         self._freq = 440.0
         self._volume = 0.0
         self._phases = np.zeros(len(MAJOR_INTERVALS))
+        self._gains = np.zeros(len(MAJOR_INTERVALS))  # level of each note, 0 (off) to 1 (on)
         self.stream = sd.OutputStream(
             device=device,
             samplerate=sample_rate,
@@ -108,16 +110,27 @@ class AudioEngine:
         self._freq, self._volume = new_freq, new_volume
         chord = MINOR_INTERVALS if minor else MAJOR_INTERVALS
 
-        intervals = chord[:num_notes]
+        # Each note has its own level, which moves by at most `step` per sample
+        step = 1000 / (FADE_MS * self.sample_rate)
+        ramp = step * np.arange(1, frames + 1)
         out = np.zeros(frames)
-        for i, semitones in enumerate(intervals):
+        total_gain = np.zeros(frames)
+        for i, semitones in enumerate(chord):
+            if i < num_notes:
+                gains = np.minimum(self._gains[i] + ramp, 1.0)  # fade in, then stay at 1
+            else:
+                gains = np.maximum(self._gains[i] - ramp, 0.0)  # fade out, then stay at 0
+            if self._gains[i] == 0 and gains[-1] == 0:
+                continue  # silent note: nothing to compute
+            self._gains[i] = gains[-1]
             freqs = freqs_root * 2 ** (semitones / 12)
             # Phase accumulation keeps the wave continuous between blocks
             phase = self._phases[i] + np.cumsum(2 * np.pi * freqs / self.sample_rate)
-            out += np.sin(phase)
+            out += gains * np.sin(phase)
+            total_gain += gains
             self._phases[i] = phase[-1] % (2 * np.pi)
-        if intervals:
-            out /= len(intervals)  # keep the chord in [-1, 1]
+        # Keep the chord in [-1, 1]. Below 1, dividing would cancel the fade of a single note.
+        out /= np.maximum(total_gain, 1.0)
         return (out * volumes).astype(np.float32)
 
     def _callback(self, outdata, frames, time_info, status):
