@@ -1,7 +1,7 @@
 import cv2 as cv
 
 from config import NUM_ZONES
-from notes import NOTE_NAMES
+from notes import NOTE_NAMES, note_name
 
 FONT = cv.FONT_HERSHEY_SIMPLEX
 WHITE = (255, 255, 255)
@@ -38,20 +38,30 @@ def _draw_hand(frame, hand, colors):
     cv.circle(frame, (x, y), 8, color, -1)
 
 
+THUMB_LABELS = {1: " thumb up", -1: " thumb down", 0: ""}
+
+
 def _hand_text(name, zone, hand):
     """Build the debug label for a hand and its current zone."""
     state = "fist" if hand.is_fist else "open"
-    return f"{name} zone: {zone} ({state}) fingers up: {hand.how_many_fingers_up}"
+    thumb = THUMB_LABELS[hand.thumb_direction]
+    return f"{name} zone: {zone} ({state}) fingers up: {hand.how_many_fingers_up}{thumb}"
 
 
-def draw_current_note(frame, pitch_zone):
-    """Show the note currently played, in large text at the top right."""
+def draw_current_note(frame, pitch_zone, octave_shift=0):
+    """Show the note currently played, with its octave, in large text at the top right."""
     width = frame.shape[1]
-    text = NOTE_NAMES[pitch_zone] if pitch_zone is not None else "-"
+    text = note_name(pitch_zone, octave_shift) if pitch_zone is not None else "-"
     (text_w, _), _ = cv.getTextSize(text, FONT, 2, 3)
     cv.putText(frame, text, (width - text_w - 20, 60), FONT, 2, YELLOW, 3)
 
-
+def draw_mode(frame, minor):
+    """Show the current mode at the top right, under the note."""
+    width = frame.shape[1]
+    text = "minor" if minor else "major"
+    (text_w, _), _ = cv.getTextSize(text, FONT, 0.8, 2)
+    cv.putText(frame, text, (width - text_w - 20, 95), FONT, 0.8, YELLOW, 2)
+    
 def draw_overlay(frame, hands, pitch_zone, volume_zone):
     """
     Draw the complete debug overlay on an already flipped frame.

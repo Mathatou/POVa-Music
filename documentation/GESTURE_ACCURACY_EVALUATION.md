@@ -84,7 +84,45 @@ When a fist is detected, it is classified as an open hand in 105 cases out of 16
 
 The most likely suspect is the **thumb**, which uses a different rule from the other fingers (thumb tip compared with the thumb joint, relative to the index base). In a fist, the thumb often rests on the side of or across the fingers, which this rule can count as raised. The second possible cause is the `WRIST_THRESHOLD` of 1.0 for the other fingers.
 
-> To be completed: distribution of `fingers_up` for the fists predicted as palm (column `fingers_up` of `evaluation/results.csv`). Mostly 1 would confirm the thumb; higher values would point to the threshold.
+Number of raised fingers counted on the 105 fists predicted as open hands (column `fingers_up` of `evaluation/results.csv`):
+
+| Fingers counted as raised | Fists | Share |
+|---|---|---|
+| 1 | 67 | 63.8 % |
+| 2 | 29 | 27.6 % |
+| 3 | 4 | 3.8 % |
+| 4 | 1 | 1.0 % |
+| 5 | 4 | 3.8 % |
+
+- **Most errors (64 %) come from a single finger counted by mistake.** This points to one finger whose rule is too permissive, most likely the thumb. The script records only the number of fingers, not which one, so this remains a strong hypothesis rather than a proof.
+- **2 fingers (28 %)** can be the thumb plus one other finger, which would also involve the `WRIST_THRESHOLD` of 1.0.
+- **3 to 5 fingers (9 %)** on a fist suggest that the landmarks themselves were badly placed by MediaPipe (for example a blurred or partly hidden hand), rather than a problem in the rule.
+
+Fixing the single-finger case alone would turn up to 67 of the 105 errors into correct predictions, which would raise the fist recall from 37 % to up to 77 % on detected hands. To confirm which finger is responsible, the evaluation can record, for each hand, which finger was counted as raised.
+
+### 3. Fix of the thumb rule (2026-12-22)
+
+Recording which finger was counted as raised confirmed the hypothesis: on the 105 fists predicted as open hands, the **thumb** was counted in 98 cases (alone in 61, with the index in 28).
+
+**New rule:** the thumb is raised when its tip is farther from the middle finger base (landmark 9) than `THUMB_THRESHOLD = 0.7` times the wrist-to-middle-base distance. In a fist, the thumb rests on the fingers, close to the middle of the hand; when it is raised, it moves away from it. The old rule (thumb tip farther from the index base than the thumb joint) was true for most fists.
+
+**Choice of the threshold:** several rules and thresholds were compared on **other images** of the same dataset (HaGRID images 300 and after of each annotation file: 838 detected fists, 1363 detected palms), so as not to tune the rule on the test images. The `like` class (thumbs up) was used to check that a really raised thumb is still counted. 0.7 is the best compromise: higher values recognize slightly more fists, but miss more raised thumbs.
+
+**Results with the new rule**, on the same 600 test images as above (same detections, only `is_hand_closed()` changed):
+
+| | Old rule | New rule |
+|---|---|---|
+| True fist → predicted fist | 62 / 167 | **114 / 167** |
+| True palm → predicted fist | 0 / 272 | 0 / 272 |
+| Fist recall (detected hands) | 37.1 % | **68.3 %** |
+| Accuracy (detected hands) | 76.1 % | **87.9 %** |
+| Accuracy (all images) | 55.7 % | **64.3 %** |
+| Fist → chord, seen from the user | 20.7 % | **38.0 %** |
+| Thumbs up (`like`) with the thumb counted as raised | 99.6 % | 91.1 % |
+
+The open hand is still never mistaken for a fist. `evaluation/results.csv` now contains the results of the new rule.
+
+**Remaining errors:** on the 53 fists still predicted as open hands, the thumb alone is counted in 9 cases, and the **index alone in 31 cases**. The next cause to study is therefore the `WRIST_THRESHOLD` of 1.0 for the index. The non-detections by MediaPipe (44 % of the fists) are unchanged, since they do not depend on the rule.
 
 ### Comparison with the baseline
 
@@ -99,6 +137,23 @@ The project proposal uses as a reference the **99.7 %** accuracy reported on HaG
 
 The gap shows the limit of a simple rule: it is fast and needs no training, but it is not robust to the variety of fists in HaGRID (orientations, distance, thumb position, lighting).
 
+## Thumb up / thumb down (octave shift)
+
+`get_thumb_direction()` in `gestures.py` detects a thumb up or a thumb down of the volume hand, used to shift the octave. It compares the height of the **thumb tip** (landmark 4) with the **pinky base** (landmark 17), divided by the wrist-to-middle-base distance: above `+0.9` it is a thumb up, below `-0.9` a thumb down. The pinky base is used rather than the pinky tip, because the pinky tip is high in an open hand, which gave many false detections (about 45 % of the palms with a threshold of 0.7).
+
+The threshold was chosen on HaGRID images 300 and after of the classes `like` (thumb up), `dislike` (thumb down), `fist` and `palm`, then checked on the first 300 images of each class (same crop and MediaPipe settings as above, detected hands only):
+
+| Class | Hands | Thumb up | Thumb down | Nothing |
+|---|---|---|---|---|
+| `like` (thumb up) | 190 | **95.3 %** | 0.0 % | 4.7 % |
+| `dislike` (thumb down) | 184 | 0.5 % | **90.2 %** | 9.2 % |
+| `fist` | 167 | 0.0 % | 0.6 % | 99.4 % |
+| `palm` | 272 | 0.0 % | 0.4 % | 99.6 % |
+
+Requiring the four other fingers to be folded (with the `WRIST_THRESHOLD` rule) was also tested, but it rejected about two thirds of the thumbs up: in this sideways pose, the folded fingers are often counted as raised.
+
+In the application, the gesture must also be held for 5 consecutive frames (about 0.25 s) before the octave changes, which filters out the remaining isolated false detections.
+
 ## Limitations
 
 - **Low resolution:** the 384p images make the hands much smaller than with the project's webcam (1920 x 1080), which probably increases the number of non-detections. The results are likely **pessimistic** for the detection part.
@@ -107,12 +162,6 @@ The gap shows the limit of a simple rule: it is fast and needs no training, but 
 - **Static images:** the application works on a video stream, where MediaPipe can follow a hand from one frame to the next. Detection on single photos can be harder.
 - **HaGRID gestures are not exactly the project's gestures:** a HaGRID `palm` faces the camera with fingers together, while a player may present the hand differently.
 
-## Next steps
-
-1. Re-run the evaluation with **square, upscaled crops**, to bring the test closer to the real webcam conditions, and report both results.
-2. Analyse the `fingers_up` column and the images in `evaluation/errors/`, and send the findings to Mathias (owner of `gestures.py`), who can decide whether to adjust the thumb rule or the threshold.
-3. After any change to `gestures.py`, re-run `evaluate_gestures.py` with the same parameters to measure the improvement.
-4. If possible, evaluate on full-resolution HaGRID images.
 
 ## Reproducing the evaluation
 

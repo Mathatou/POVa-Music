@@ -27,6 +27,7 @@ Chaque rôle peut être `None` indépendamment de l'autre (une seule main visibl
 | `y` | `float` | Position verticale, normalisée entre 0 et 1 |
 | `is_fist` | `bool` | `True` si la main est un poing fermé |
 | `how_many_fingers_up` | `int` | Nombre de doigts levés (0 à 5) |
+| `thumb_direction` | `int` | `1` pour un pouce vers le haut, `-1` vers le bas, `0` sinon |
  
 ### `y`
  

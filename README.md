@@ -40,6 +40,10 @@ To update the dependencies later, run `z_updateLibs.sh` (or `z_updateLibs.bat`).
 a fist plays a major chord (root, major third, fifth) on that note. The vertical position
 of the volume hand sets the volume (loud at the top); with no pitch hand, the sound stops.
 
+A **thumb up** with the volume hand shifts the notes one octave up, a **thumb down** one
+octave down (hold the gesture about 0.25 s; one shift per gesture, between -2 and +2 octaves).
+The current note and its octave are shown at the top right in debug mode.
+
 To test the audio alone (plays a scale and a chord, prints the audio latency):
 
 ```bash
@@ -68,9 +72,10 @@ The script writes `evaluation/results.csv` and the misclassified crops in
 |---|---|
 | `main.py` | Camera loop and keyboard controls |
 | `tracking.py` | MediaPipe hand tracking, `Hand` and `Hands` data classes |
-| `gestures.py` | Fist detection and raised-finger count |
+| `gestures.py` | Fist detection, raised-finger count, thumb up / down |
 | `zones.py` | Maps a vertical position to a zone (0 at the bottom) |
-| `notes.py` | Note names and zone-to-frequency conversion |
+| `notes.py` | Note names and zone-to-frequency conversion (with octave shift) |
+| `octave.py` | Octave shift controlled by thumb up / down |
 | `audio.py` | Real-time audio engine (`numpy` synthesis, `sounddevice` output, note or chord) |
 | `display.py` | Debug overlay |
 | `measurements.py` | Latency statistics and CSV export |
