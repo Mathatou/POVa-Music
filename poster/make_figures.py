@@ -57,13 +57,13 @@ def gestures():
 
 
 def playing():
-    """Schematic of the mirrored camera image: zones, pitch hand and volume hand."""
+    """Schematic of the mirrored camera image: pitch (left) hand on the left, volume (right) hand on the right."""
     fig, ax = plt.subplots(figsize=(6.6, 3.9))
     ax.set(xlim=(0, 16), ylim=(9, 0), aspect="equal")
     ax.axis("off")
     ax.add_patch(Rectangle((0, 0), 16, 9, fc="#f4f7fb", ec=GREY, lw=1))
-    pitch = draw_hand(ax, "three", 11.6, 5.9, 1.75, -1)[9]
-    volume = draw_hand(ax, "palm", 4.9, 7.6, 1.75, 1, GREY)[9]
+    pitch = draw_hand(ax, "three", 4.6, 5.9, 1.75, -1)[9]
+    volume = draw_hand(ax, "palm", 11.4, 7.6, 1.75, 1, GREY)[9]
     zone = 11 - int(pitch[1] / 9 * 12)
     ax.add_patch(Rectangle((0, (11 - zone) * 0.75), 16, 0.75, fc="#cce3fd", zorder=1))
     for i in range(1, 12):
@@ -73,10 +73,10 @@ def playing():
                 weight="bold" if z == zone else "normal")
     ax.scatter(*pitch, s=130, facecolor="none", edgecolor=ORANGE, lw=2.5, zorder=6)
     ax.scatter(*volume, s=130, facecolor="none", edgecolor=ORANGE, lw=2.5, zorder=6)
-    ax.annotate("", (1.9, 0.4), (1.9, 8.6), arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.8), zorder=6)
-    ax.text(2.35, 1.13, "louder", va="center", fontsize=14)
-    ax.text(4.9, 8.4, "volume hand", ha="center", va="center", fontsize=16, weight="bold")
-    ax.text(11.6, 8.4, "pitch hand", ha="center", va="center", fontsize=16, weight="bold")
+    ax.annotate("", (15.2, 0.4), (15.2, 8.6), arrowprops=dict(arrowstyle="-|>", color=INK, lw=1.8), zorder=6)
+    ax.text(14.85, 1.13, "louder", ha="right", va="center", fontsize=14)
+    ax.text(11.4, 8.4, "right hand: volume", ha="center", va="center", fontsize=16, weight="bold")
+    ax.text(4.6, 8.4, "left hand: pitch", ha="center", va="center", fontsize=16, weight="bold")
     save(fig, "playing")
 
 

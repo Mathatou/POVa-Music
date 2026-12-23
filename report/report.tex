@@ -23,9 +23,9 @@
 
 The goal is a standalone musical instrument played without touching anything. A webcam films the player, the program recognises the position and shape of both hands, and the sound is synthesised immediately. The input is a live RGB video stream and the output is a continuous audio signal. The player controls:
 \begin{itemize}\setlength{\itemsep}{0pt}
-  \item the \textbf{pitch}, one of the 12 semitones of an octave, with the height of the first hand;
-  \item the \textbf{volume}, with the height of the second hand;
-  \item the \textbf{number of notes} played together, with the shape of the first hand.
+  \item the \textbf{pitch}, one of the 12 semitones of an octave, with the height of the left hand;
+  \item the \textbf{volume}, with the height of the right hand;
+  \item the \textbf{number of notes} played together, with the shape of the left hand.
 \end{itemize}
 
 Two properties decide whether such an instrument is usable, and our evaluation follows them: gestures must be recognised \emph{correctly}, since each error is a wrong sound, and the \emph{latency} between gesture and sound must be short. We also let a user try the instrument without instructions.
@@ -88,12 +88,12 @@ The program is written in Python. Figure~\ref{fig:pipeline} shows the processing
 \begin{equation}
 f = 440\cdot 2^{(z-9)/12+s}\ \text{Hz}, \qquad s\in\{-2,\dots,2\}.
 \end{equation}
-The volume is $1-y$ for the second hand (Figure~\ref{fig:playing}). The instrument can also be played with one hand: if the second hand is absent, the last volume is kept. If the pitch hand is not detected, the sound fades out.
+The volume is $1-y$ for the right hand (Figure~\ref{fig:playing}). We call the left hand the \emph{pitch hand} and the right hand the \emph{volume hand}. The instrument can also be played with one hand: if the volume hand is absent, the last volume is kept. If the pitch hand is not detected, the sound fades out.
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=.56\linewidth]{../poster/img/playing.pdf}
-\caption{Playing position (diagram of the mirrored camera image). The circles mark the points used for the pitch and the volume; the highlighted zone is the note played.}
+\caption{Playing position. The camera image is mirrored, so the player sees the left hand on the left. The circles mark the points used for the pitch and the volume; the highlighted zone is the note played.}
 \label{fig:playing}
 \end{figure}
 
