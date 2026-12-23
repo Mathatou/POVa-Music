@@ -259,13 +259,20 @@ Our evaluation has limits: gestures were tested on still images rather than on o
 
 \section*{Use of AI tools}
 
-We used Claude Code, an AI coding assistant, in both the implementation and the experiments. \textbf{Implementation:} it cleaned up and documented existing code, and corrected the timestamps used to measure latency. It also found and corrected the repeated change of mode (Section~\ref{sec:user}), and wrote the final rule for the long fingers, the aspect ratio correction, after finding that defect (Section~\ref{sec:gestures}), and the fade of the notes. \textbf{Experiments:} it wrote and ran the tests of the finger count, of the webcam format and of the sound synthesis, and chose the threshold of the long fingers on images separate from the test images. The user test was done by us, and we tried the final version with a webcam. \textbf{Documents:} it searched for related projects, drew the figures, and drafted this report and the poster from our code, notes and measurements.
+We used two AI tools: Claude, as a chat in the browser, and Claude Code, an assistant that works directly on the project files.
+
+\textbf{Claude (chat).} We used it to understand how and why to implement certain parts: tracking hands in real time with MediaPipe, whose results arrive asynchronously, dividing the image into zones, detecting a fist from the landmarks, and measuring the tracking latency and interpreting the results. It also helped with the architecture of the code: how to split the first single script into files with one role each (tracking, gestures, zones, display, settings), and when to use a class (\texttt{HandTracker}) or dataclasses (\texttt{Hand}, \texttt{Hands}).
+
+\textbf{Claude Code.} We used it later, in both the implementation and the experiments.\\
+\textbf{Implementation:} it cleaned up and documented existing code, and corrected the timestamps used to measure latency. It also found and corrected the repeated change of mode (Section~\ref{sec:user}), and wrote the final rule for the long fingers, the aspect ratio correction, after finding that defect (Section~\ref{sec:gestures}), and the fade of the notes.\\
+\textbf{Experiments:} it wrote and ran the tests of the finger count, of the webcam format and of the sound synthesis, and chose the threshold of the long fingers on images separate from the test images. The user test was done by us, and we tried the final version with a webcam. \\
+\textbf{Documents:} it searched for related projects, drew the figures, and drafted this report and the poster from our code, notes and measurements.
 
 \section*{Code and reproducibility}
 
 {\raggedright The code is available at \url{https://github.com/Mathatou/POVa-Music}. The script \texttt{setup\_hagrid.py} downloads the HaGRID sample. The results of Tables~\ref{tab:fist} (final rules) and~\ref{tab:count} are produced by \texttt{evaluate\_gestures.py} and \texttt{evaluate\_finger\_count.py}, and those on sound synthesis by \texttt{evaluate\_audio.py}.\par}
 
-\begin{thebibliography}{9}\small\raggedright\setlength{\itemsep}{1pt}
+\begin{thebibliography}{9}\footnotesize\raggedright\setlength{\itemsep}{0pt}\setlength{\parskip}{1pt}
 \bibitem{cornell} A.~Logan, S.~Renganathan. \emph{Video-Based Polyphonic Theremin}. ECE~5725 project, Cornell University, 2020. \url{https://courses.ece.cornell.edu/ece5990/ECE5725_Fall2020_Projects/Dec_17_Demo/Theremin/html/index.html}
 \bibitem{fennessy} E.~Fennessy. \emph{webcam-theremin}. \url{https://github.com/eoinfennessy/webcam-theremin}
 \bibitem{han2014} J.~Han, N.~Gold. Lessons Learned in Exploring the Leap Motion Sensor for Gesture-based Instrument Design. \emph{Proc. NIME}, pp.~371--374, 2014.
