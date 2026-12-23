@@ -12,4 +12,10 @@ echo "Upgrading pip into venv..."
 echo "Installing Python dependencies into venv..."
 .venv/bin/python -m pip install -r requirements.txt
 
+echo
+read -r -p "Download the HaGRID sample for the gesture evaluation (about 1 GB)? [y/N] " HAGRID || HAGRID=""
+if [[ "$HAGRID" == [yY] ]]; then
+    .venv/bin/python setup_hagrid.py
+fi
+
 echo "Setup complete."
