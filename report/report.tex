@@ -88,15 +88,29 @@ The program is written in Python. Figure~\ref{fig:pipeline} shows the processing
 \begin{equation}
 f = 440\cdot 2^{(z-9)/12+s}\ \text{Hz}, \qquad s\in\{-2,\dots,2\}.
 \end{equation}
-The volume is $1-y$ for the second hand.
+The volume is $1-y$ for the second hand (Figure~\ref{fig:playing}). The instrument can also be played with one hand: if the second hand is absent, the last volume is kept. If the pitch hand is not detected, the sound fades out.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.56\linewidth]{../poster/img/playing.pdf}
+\caption{Playing position (diagram of the mirrored camera image). The circles mark the points used for the pitch and the volume; the highlighted zone is the note played.}
+\label{fig:playing}
+\end{figure}
 
 \textbf{Finger count.} Distances are divided by the hand size $h$ (wrist to middle finger base), so the rules do not depend on the distance to the camera. One of the four long fingers is raised when its tip is farther than $1.0\,h$ from the wrist. The thumb folds towards the palm rather than the wrist, so it has its own rule: it is raised when its tip is farther than $0.7\,h$ from the middle finger base. A hand with no raised finger is a fist.
 
-\textbf{Notes and chords.} With $n$ raised fingers, the $n$ first notes of a ninth chord are played: 0, 4, 7, 11 and 14 semitones above the root in major mode, or 0, 3, 7, 10 and 14 in minor mode. One finger gives a single note, three a triad, and a fist gives silence.
+\textbf{Notes and chords.} With $n$ raised fingers, the $n$ first notes of a ninth chord are played: 0, 4, 7, 11 and 14 semitones above the root in major mode, or 0, 3, 7, 10 and 14 in minor mode. One finger gives a single note, three a triad, and a fist gives silence (Figure~\ref{fig:gestures}).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=.9\linewidth]{../poster/img/gestures.pdf}
+\caption{Notes played for each finger count, in the C zone and in major mode. The hands are landmarks found by MediaPipe on HaGRID images, with the raised fingers in orange.}
+\label{fig:gestures}
+\end{figure}
 
 \textbf{Commands of the volume hand.} Two raised fingers switch between major and minor. A thumb up or down shifts the octave by one step. The thumb direction is the vertical distance between the thumb tip and the base of the little finger, with a threshold of $0.9\,h$. Closing this hand locks the volume at its last value, so the player can then move or rest it. The volume is also frozen while the hand shows two fingers.
 
-\textbf{Temporal filter.} A new finger count is accepted only after 3 consecutive identical frames, an idea that came from our user test (Section~\ref{sec:user}). While a change is pending, the volume stays frozen. The first count is accepted at once when a hand enters the image. An octave shift needs 5 frames. The pitch is not filtered, because this would delay every note.
+\textbf{Temporal filter.} A new finger count is accepted only after 3 consecutive identical frames, an idea that came from our user test (Section~\ref{sec:user}). While a change is pending, the volume stays frozen. When the pitch hand enters the image, its first count is accepted at once, so that the sound starts without delay. The first count of the volume hand must be confirmed, because it can trigger a command. An octave shift needs 5 frames. The pitch is not filtered, because this would delay every note.
 
 \textbf{Sound synthesis.} Each note is a sine wave computed in blocks of 256 samples. The phase is kept from one block to the next, and frequency and volume move gradually to their new values. On Windows we use the WASAPI interface, whose output latency on our test machine is 23.5\,ms, against 104.5\,ms for the default one (MME).
 
@@ -105,9 +119,9 @@ The volume is $1-y$ for the second hand.
 \subsection{Gesture recognition}
 \label{sec:gestures}
 
-\textbf{Protocol.} HaGRID~\cite{kapitanov2024} is a dataset of about 554\,800 images covering 18 hand gestures. We used a public sample with images reduced to 384p~\cite{mills}. For each class, we took the first 300 images, cropped the annotated hand with a 25\,\% margin, ran MediaPipe on the crop, and applied our rules. The threshold of the thumb was chosen on other images of the dataset (from the 300th onwards), so the test images were not used for tuning. \emph{Detected hands} measures our rules alone. \emph{All images} counts a missed hand as an error, and so measures the complete system.
+\textbf{Protocol.} HaGRID~\cite{kapitanov2024} is a dataset of about 554\,800 images covering 18 hand gestures. We used a public sample with images reduced to 384p~\cite{mills}. For each class, we took the first 300 images, cropped the annotated hand with a 25\,\% margin, ran MediaPipe on the crop, and applied our rules. The threshold of the thumb was chosen on other images of the dataset (from the 300th onwards), so the test images were not used for tuning. \emph{Detected hands} measures our rules alone. \emph{All images} counts a missed hand as an error, and so measures the complete system. Intervals in brackets are 95\,\% confidence intervals (Wilson).
 
-\textbf{Fist or open hand.} Our first thumb rule compared the distances of the thumb tip and the thumb joint to the index base. It recognised only 37\,\% of the detected fists, because the thumb was counted as raised in 98 of the 105 errors. Table~\ref{tab:fist} shows the gain with the current rule. An open hand was never taken for a fist.
+\textbf{Fist or open hand.} Our first thumb rule compared the distances of the thumb tip and the thumb joint to the index base. It recognised only 37\,\% of the detected fists, because the thumb was counted as raised in 98 of the 105 errors. Table~\ref{tab:fist} shows the gain with the current rule: from 37\,\% [30, 45] to 68\,\% [61, 75]. An open hand was never taken for a fist.
 
 \begin{table}[h]
 \centering\small
@@ -125,7 +139,7 @@ Accuracy, all images & 55.7\,\% (334/600) & \textbf{64.3\,\%} (386/600) \\
 \label{tab:fist}
 \end{table}
 
-\textbf{Finger count.} We extended the test to six HaGRID classes, one for each count from 0 to 5 (Table~\ref{tab:count}). On detected hands, the count is exact in 84.5\,\% of the cases, and either exact or off by one finger in 96.4\,\%. Over all images, it is exact in 66.8\,\% of the cases.
+\textbf{Finger count.} We extended the test to six HaGRID classes, one for each count from 0 to 5 (Table~\ref{tab:count}). On detected hands, the count is exact in 84.5\,\% of the cases [82.5, 86.3], and either exact or off by one finger in 96.4\,\%. Over all images, it is exact in 66.8\,\% of the cases [64.6, 68.9].
 
 \begin{table}[h]
 \centering\small
@@ -222,6 +236,8 @@ One person tried the instrument freely, before the filter on the finger count wa
 
 The user suggested waiting for a gesture to be seen on several consecutive frames, which became our 3-frame filter. It costs about 100\,ms per change of finger count (Table~\ref{tab:budget}). We have not repeated the test with the filter. It removes short errors, but not a thumb gesture that is steadily read as two fingers (Section~\ref{sec:gestures}).
 
+We also replayed short sequences of finger counts through the program's filter. This revealed a defect: the filter restarted when a hand disappeared, so a hand missed for one frame while showing two fingers changed the mode a second time. We corrected it by confirming the first count of the volume hand and by remembering its last count while it is not visible. In the same sequences, the mode now changes only once per gesture. In return, the hand must show another finger count before it can change the mode again.
+
 \section{Conclusion}
 
 We built a complete instrument that runs in real time on a laptop with an ordinary webcam. It plays accurate notes over five octaves, with chords of up to five notes and two modes. The open hand is recognised very reliably. A user discovered the main controls without help, but was lost at first. The other weak points are the closed hand, often missed or miscounted, and a delay of about 100\,ms for a note and 200\,ms for a chord change.
@@ -234,6 +250,10 @@ Our evaluation has limits: gestures were tested on still images rather than on o
   \item fade each note in and out to remove the clicks;
   \item ignore the two-finger command while a thumb command is detected.
 \end{enumerate}
+
+\section*{Code and reproducibility}
+
+\sloppy The code is available at \url{https://github.com/Mathatou/POVa-Music}. The script \texttt{setup\_hagrid.py} downloads the HaGRID sample. The results of Tables~\ref{tab:fist} (current rule) and~\ref{tab:count} are produced by \texttt{evaluate\_gestures.py} and \texttt{evaluate\_finger\_count.py}, and those on sound synthesis by \texttt{evaluate\_audio.py}.
 
 \begin{thebibliography}{9}\small\raggedright\setlength{\itemsep}{1pt}
 \bibitem{cornell} A.~Logan, S.~Renganathan. \emph{Video-Based Polyphonic Theremin}. ECE~5725 project, Cornell University, 2020. \url{https://courses.ece.cornell.edu/ece5990/ECE5725_Fall2020_Projects/Dec_17_Demo/Theremin/html/index.html}
