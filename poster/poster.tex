@@ -66,7 +66,7 @@
     lastbox/.style={box, fill=fitblue!15},
     arr/.style={->, >=stealth, very thick, fitblue}]
   \node[box] (t) {\textbf{1 Track}: MediaPipe finds 21 points per hand~\cite{Zhang:2020}};
-  \node[box, below=of t] (c) {\textbf{2 Count}: a finger is raised if its tip is far from the wrist (thumb: from the middle finger base)};
+  \node[box, below=of t] (c) {\textbf{2 Count}: a finger is raised if its tip is farther from the wrist than its middle joint (thumb: far from the middle finger base)};
   \node[box, below=of c] (f) {\textbf{3 Filter}: a new count must last 3 frames};
   \node[lastbox, below=of f] (s) {\textbf{4 Play}: sine waves, 256-sample blocks};
   \foreach \x/\y in {t/c, c/f, f/s} \draw[arr] (\x) -- (\y);
@@ -94,7 +94,7 @@ Hand points found by the program on HaGRID images; fingers counted as raised in 
 \begin{columns}[T,totalwidth=\linewidth]
 
 \begin{column}{.315\linewidth}
-\begin{block}{Finger count: 84.5\,\% exact}
+\begin{block}{Finger count: 94\,\% exact}
 \centering
 \includegraphics[width=.96\linewidth]{img/confusion}
 
@@ -103,8 +103,8 @@ Hand points found by the program on HaGRID images; fingers counted as raised in 
 
 \normalsize\vspace{0.9em}
 \begin{itemize}
-\item Typical error: a \textbf{folded finger counted} as raised.
-\item MediaPipe misses 21\,\% of hands, and \textbf{44\,\% of fists}. Counting them as errors: 66.8\,\% exact.
+\item A \textbf{rule per finger} and a correction of the image shape raised it from 84.5\,\%.
+\item MediaPipe misses 21\,\% of hands, and \textbf{44\,\% of fists}. Counting them as errors: 74.3\,\% exact.
 \end{itemize}
 \end{block}
 \end{column}
@@ -135,8 +135,8 @@ Estimated from parts measured separately, on two computers. 10\,ms: \cite{Wessel
 \begin{block}{Conclusions}
 \begin{itemize}
 \item \textbf{It works in real time}, for slow melodies and chords.
-\item \textbf{Open hand reliable, fist weak}: 99\,\% against 68\,\%.
-\item \textbf{Next}: one rule per finger, a faster camera, note fades.
+\item \textbf{Fingers counted reliably}, but closed hands are often not detected.
+\item \textbf{Next}: better fist detection, a faster camera, note fades.
 \end{itemize}
 \end{block}
 

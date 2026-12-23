@@ -90,7 +90,7 @@ f = 440\cdot 2^{(z-9)/12+s}\ \text{Hz}, \qquad s\in\{-2,\dots,2\}.
 \end{equation}
 The volume is $1-y$ for the right hand (Figure~\ref{fig:playing}). We call the left hand the \emph{pitch hand} and the right hand the \emph{volume hand}. The instrument can also be played with one hand: if the volume hand is absent, the last volume is kept. If the pitch hand is not detected, the sound fades out.
 
-\textbf{Finger count.} Distances are divided by the hand size $h$ (wrist to middle finger base), so the rules do not depend on the distance to the camera. One of the four long fingers is raised when its tip is farther than $1.0\,h$ from the wrist. The thumb folds towards the palm rather than the wrist, so it has its own rule: it is raised when its tip is farther than $0.7\,h$ from the middle finger base. A hand with no raised finger is a fist.
+\textbf{Finger count.} Distances are divided by the hand size $h$ (wrist to middle finger base), so the rules do not depend on the distance to the camera. MediaPipe divides $x$ by the image width and $y$ by its height, so we first multiply $x$ by the aspect ratio of the image; otherwise, distances would be distorted. One of the four long fingers is raised when its tip is at least 1.15 times as far from the wrist as its own middle joint, because folding a finger brings its tip back below this joint. The thumb folds towards the palm rather than the wrist, so it has its own rule: it is raised when its tip is farther than $0.7\,h$ from the middle finger base. A hand with no raised finger is a fist.
 
 \begin{figure}[H]
 \centering
@@ -124,27 +124,27 @@ The volume is $1-y$ for the right hand (Figure~\ref{fig:playing}). We call the l
 \subsection{Gesture recognition}
 \label{sec:gestures}
 
-\textbf{Protocol.} HaGRID~\cite{kapitanov2024} is a dataset of about 554\,800 images covering 18 hand gestures. We used a public sample with images reduced to 384p~\cite{mills}. For each class, we took the first 300 images, cropped the annotated hand with a 25\,\% margin, ran MediaPipe on the crop, and applied our rules. The threshold of the thumb was chosen on other images of the dataset (from the 300th onwards), so the test images were not used for tuning. \emph{Detected hands} measures our rules alone. \emph{All images} counts a missed hand as an error, and so measures the complete system. Intervals in brackets are 95\,\% confidence intervals (Wilson).
+\textbf{Protocol.} HaGRID~\cite{kapitanov2024} is a dataset of about 554\,800 images covering 18 hand gestures. We used a public sample with images reduced to 384p~\cite{mills}. For each class, we took the first 300 images, cropped the annotated hand with a 25\,\% margin, ran MediaPipe on the crop, and applied our rules. The thresholds were chosen on other images of the dataset (from the 300th onwards), so the test images were not used for tuning. For the long fingers, we also removed the people who appear in the test images. \emph{Detected hands} measures our rules alone. \emph{All images} counts a missed hand as an error, and so measures the complete system. Intervals in brackets are 95\,\% confidence intervals (Wilson).
 
-\textbf{Fist or open hand.} Our first thumb rule compared the distances of the thumb tip and the thumb joint to the index base. It recognised only 37\,\% of the detected fists, because the thumb was counted as raised in 98 of the 105 errors. Table~\ref{tab:fist} shows the gain with the current rule: from 37\,\% [30, 45] to 68\,\% [61, 75]. An open hand was never taken for a fist.
+\textbf{Fist or open hand.} We improved the rules in two steps (Table~\ref{tab:fist}). Our first thumb rule compared the distances of the thumb tip and the thumb joint to the index base. It recognised only 37\,\% of the detected fists, because the thumb was counted as raised in 98 of the 105 errors. With a new thumb rule, 68\,\% [61, 75] were recognised. In 31 of the 53 remaining errors, only the index was counted: a fixed distance of $1.0\,h$ was too permissive for the long fingers. The final rule, which compares each fingertip with its own joint and corrects the aspect ratio, recognises 89\,\% [83, 93]. An open hand was never taken for a fist.
 
 \begin{table}[H]
 \centering\small
-\begin{tabular}{lcc}
+\begin{tabular}{lccc}
 \toprule
- & First thumb rule & Current thumb rule \\
+ & First rules & New thumb rule & Final rules \\
 \midrule
-Fists recognised (detected hands) & 37.1\,\% (62/167) & \textbf{68.3\,\%} (114/167) \\
-Open hands recognised (detected hands) & 100\,\% (272/272) & 100\,\% (272/272) \\
-Accuracy, detected hands & 76.1\,\% (334/439) & \textbf{87.9\,\%} (386/439) \\
-Accuracy, all images & 55.7\,\% (334/600) & \textbf{64.3\,\%} (386/600) \\
+Fists recognised (detected hands) & 37.1\,\% (62/167) & 68.3\,\% (114/167) & \textbf{88.6\,\%} (148/167) \\
+Open hands recognised (detected hands) & 100\,\% (272/272) & 100\,\% (272/272) & 100\,\% (272/272) \\
+Accuracy, detected hands & 76.1\,\% (334/439) & 87.9\,\% (386/439) & \textbf{95.7\,\%} (420/439) \\
+Accuracy, all images & 55.7\,\% (334/600) & 64.3\,\% (386/600) & \textbf{70.0\,\%} (420/600) \\
 \bottomrule
 \end{tabular}
 \caption{Fist against open hand, 300 images per class.}
 \label{tab:fist}
 \end{table}
 
-\textbf{Finger count.} We extended the test to six HaGRID classes, one for each count from 0 to 5 (Table~\ref{tab:count}). On detected hands, the count is exact in 84.5\,\% of the cases [82.5, 86.3], and either exact or off by one finger in 96.4\,\%. Over all images, it is exact in 66.8\,\% of the cases [64.6, 68.9].
+\textbf{Finger count.} We extended the test to six HaGRID classes, one for each count from 0 to 5 (Table~\ref{tab:count}). On detected hands, the count is exact in 94.0\,\% of the cases [92.7, 95.1], against 84.5\,\% [82.5, 86.3] before the last change, and either exact or off by one finger in 99.0\,\%. Over all images, it is exact in 74.3\,\% of the cases [72.3, 76.3].
 
 \begin{table}[H]
 \centering\small
@@ -154,25 +154,27 @@ Accuracy, all images & 55.7\,\% (334/600) & \textbf{64.3\,\%} (386/600) \\
 \cmidrule(lr){3-8}\cmidrule(lr){9-10}
 Class (true count) & Detected & 0 & 1 & 2 & 3 & 4 & 5 & Detected & All images \\
 \midrule
-fist (0)  & 167 & \hit{114} & \miss{42} & 4 & 2 & 4 & 1 & 68.3\,\% & 38.0\,\% \\
-one (1)   & 245 & 3 & \hit{189} & \miss{36} & 14 & 2 & 1 & 77.1\,\% & 63.0\,\% \\
-peace (2) & 254 & 0 & 2 & \hit{222} & \miss{21} & 8 & 1 & 87.4\,\% & 74.0\,\% \\
-three (3) & 233 & 0 & 0 & 1 & \hit{169} & \miss{52} & 11 & 72.5\,\% & 56.3\,\% \\
-four (4)  & 252 & 0 & 1 & 2 & 0 & \hit{238} & 11 & 94.4\,\% & 79.3\,\% \\
-palm (5)  & 272 & 0 & 0 & 0 & 0 & 2 & \hit{270} & 99.3\,\% & 90.0\,\% \\
+fist (0)  & 167 & \hit{148} & \miss{15} & 0 & 1 & 1 & 2 & 88.6\,\% & 49.3\,\% \\
+one (1)   & 245 & \miss{9} & \hit{228} & 7 & 0 & 1 & 0 & 93.1\,\% & 76.0\,\% \\
+peace (2) & 254 & 1 & 4 & \hit{242} & 5 & 2 & 0 & 95.3\,\% & 80.7\,\% \\
+three (3) & 233 & 0 & 0 & 2 & \hit{217} & \miss{12} & 2 & 93.1\,\% & 72.3\,\% \\
+four (4)  & 252 & 1 & 1 & 2 & 1 & \hit{241} & 6 & 95.6\,\% & 80.3\,\% \\
+palm (5)  & 272 & 0 & 0 & 0 & 0 & \miss{10} & \hit{262} & 96.3\,\% & 87.3\,\% \\
 \midrule
-Total     & 1423 & & & & & & & \textbf{84.5\,\%} & \textbf{66.8\,\%} \\
+Total     & 1423 & & & & & & & \textbf{94.0\,\%} & \textbf{74.3\,\%} \\
 \bottomrule
 \end{tabular}
 \caption{Raised fingers counted for each gesture, 300 images per class (1800 in total). Correct counts are in blue, the most frequent errors in orange.}
 \label{tab:count}
 \end{table}
 
-The errors go almost always in the same direction: a folded finger is counted as raised. In 31 of the 53 fist errors, only the index is counted. For the ``three'' gesture, the main error is the folded little finger (38 of 64). The single distance threshold used for the four long fingers is therefore too permissive. AirGtr obtained 41\,\% with its own geometric rules, but on different images, so the two results cannot be compared directly. As a reference on HaGRID itself, its authors report an F1-score of 98.3\,\% for a ResNeXt-50 network trained to classify the 18 gestures.
+\textbf{Effect of the aspect ratio.} The crops are much closer to a square than a webcam image, so this test hid a serious defect. We placed the same crops, enlarged, in $1920\times1080$ images. Without the correction, the thumb of an open hand looked folded: five fingers were counted for only 25.0\,\% of the detected open hands (65/260), and four for most of the others. With the final rules, five are counted for 96.9\,\% (252/260). Fists go from 84.9\,\% (157/185) to 94.1\,\% (174/185), and three fingers from 83.6\,\% (184/220) to 89.1\,\% (196/220).
 
-The other cause is detection: MediaPipe finds 79.1\,\% of the hands overall, but only 55.7\,\% of the fists. Small still images are probably harder than our 1080p video, where a hand is followed from frame to frame, so these figures are likely pessimistic for detection.
+Most remaining errors are still folded fingers counted as raised (54 of 85). In 13 of the 19 fist errors, only the thumb is counted. AirGtr obtained 41\,\% with its own geometric rules, but on different images, so the two results cannot be compared directly. As a reference on HaGRID itself, its authors report an F1-score of 98.3\,\% for a ResNeXt-50 network trained to classify the 18 gestures.
 
-\textbf{Thumb commands.} On detected hands, 95.3\,\% of the thumbs up (181/190) and 90.2\,\% of the thumbs down (166/184) are recognised. A fist or an open hand triggers a false command in less than 1\,\% of the images. However, 10.7\,\% of the thumb gestures (40/374) are also counted as two raised fingers. If this lasts 3 frames, the program also switches between major and minor.
+The main limit is now detection: MediaPipe finds 79.1\,\% of the hands overall, but only 55.7\,\% of the fists. Small still images are probably harder than our 1080p video, where a hand is followed from frame to frame, so these figures are likely pessimistic for detection.
+
+\textbf{Thumb commands.} On detected hands, 97.4\,\% of the thumbs up (185/190) and 94.6\,\% of the thumbs down (174/184) are recognised. A fist or an open hand triggers a false command in less than 1\,\% of the images. With the previous finger rule, 10.7\,\% of the thumb gestures (40/374) were also counted as two raised fingers, which could switch between major and minor by mistake. This falls to 1.3\,\% (5/374).
 
 \subsection{Latency}
 
@@ -232,24 +234,24 @@ We tested the synthesis alone, by computing its signal without a sound card at 4
 \subsection{User test}
 \label{sec:user}
 
-One person tried the instrument freely, before the filter on the finger count was added. They were told only that they could make sounds with their hands and control them in various ways, and were then asked to explain every function they could find. Nothing was measured.
+One person tried the instrument freely, before the filter on the finger count was added and before the final finger rules. They were told only that they could make sounds with their hands and control them in various ways, and were then asked to explain every function they could find. Nothing was measured.
 \begin{itemize}\setlength{\itemsep}{0pt}
   \item \textbf{Hard to start:} at first the user was lost. It was not clear what each hand does, nor how height and fingers relate to the sound.
   \item \textbf{Possible to learn alone:} by trial and error, without help, they found the pitch, the number of notes, the volume and its lock, and the change between major and minor.
   \item \textbf{Accidental commands:} the mode sometimes changed by mistake, for example when the volume hand passed through two fingers while changing shape.
 \end{itemize}
 
-The user suggested waiting for a gesture to be seen on several consecutive frames, which became our 3-frame filter. It costs about 100\,ms per change of finger count (Table~\ref{tab:budget}). We have not repeated the test with the filter. It removes short errors, but not a thumb gesture that is steadily read as two fingers (Section~\ref{sec:gestures}).
+The user suggested waiting for a gesture to be seen on several consecutive frames, which became our 3-frame filter. It costs about 100\,ms per change of finger count (Table~\ref{tab:budget}). It removes short errors, but not a thumb gesture that is steadily read as two fingers, which the final finger rules make rare (Section~\ref{sec:gestures}). We have not repeated the test with these changes.
 
 We also replayed short sequences of finger counts through the program's filter. This revealed a defect: the filter restarted when a hand disappeared, so a hand missed for one frame while showing two fingers changed the mode a second time. We corrected it by confirming the first count of the volume hand and by remembering its last count while it is not visible. In the same sequences, the mode now changes only once per gesture. In return, the hand must show another finger count before it can change the mode again.
 
 \section{Conclusion}
 
-We built a complete instrument that runs in real time on a laptop with an ordinary webcam. It plays accurate notes over five octaves, with chords of up to five notes and two modes. The open hand is recognised very reliably. A user discovered the main controls without help, but was lost at first. The other weak points are the closed hand, often missed or miscounted, and a delay of about 100\,ms for a note and 200\,ms for a chord change.
+We built a complete instrument that runs in real time on a laptop with an ordinary webcam. It plays accurate notes over five octaves, with chords of up to five notes and two modes. When a hand is detected, its raised fingers are counted exactly in 94\,\% of our test images. A user discovered the main controls without help, but was lost at first. The other weak points are the closed hand, which MediaPipe often misses, and a delay of about 100\,ms for a note and 200\,ms for a chord change.
 
 Our evaluation has limits: gestures were tested on still images rather than on our own video, latency was measured in one session per condition on an earlier version, and the user test was informal, with a single person. The results suggest five improvements, in this order:
 \begin{enumerate}\setlength{\itemsep}{0pt}
-  \item replace the single distance threshold by a rule for each finger, for example its bending angle, or by a small classifier trained on the landmarks;
+  \item detect closed hands more often, for example by lowering the detection threshold of MediaPipe or by training a detector on more fists;
   \item use a camera that really delivers 30 or 60 images per second, which shortens every step that waits for an image, including the filter;
   \item show the role of each hand and the available gestures on the screen, to help beginners;
   \item fade each note in and out to remove the clicks;
@@ -258,7 +260,7 @@ Our evaluation has limits: gestures were tested on still images rather than on o
 
 \section*{Code and reproducibility}
 
-{\raggedright The code is available at \url{https://github.com/Mathatou/POVa-Music}. The script \texttt{setup\_hagrid.py} downloads the HaGRID sample. The results of Tables~\ref{tab:fist} (current rule) and~\ref{tab:count} are produced by \texttt{evaluate\_gestures.py} and \texttt{evaluate\_finger\_count.py}, and those on sound synthesis by \texttt{evaluate\_audio.py}.\par}
+{\raggedright The code is available at \url{https://github.com/Mathatou/POVa-Music}. The script \texttt{setup\_hagrid.py} downloads the HaGRID sample. The results of Tables~\ref{tab:fist} (final rules) and~\ref{tab:count} are produced by \texttt{evaluate\_gestures.py} and \texttt{evaluate\_finger\_count.py}, and those on sound synthesis by \texttt{evaluate\_audio.py}.\par}
 
 \begin{thebibliography}{9}\small\raggedright\setlength{\itemsep}{1pt}
 \bibitem{cornell} A.~Logan, S.~Renganathan. \emph{Video-Based Polyphonic Theremin}. ECE~5725 project, Cornell University, 2020. \url{https://courses.ece.cornell.edu/ece5990/ECE5725_Fall2020_Projects/Dec_17_Demo/Theremin/html/index.html}
