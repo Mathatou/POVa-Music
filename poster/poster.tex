@@ -1,0 +1,173 @@
+\documentclass{beamer}
+%% FIT poster template (beamerposter), A3 landscape. Same layout as NLPposter.tex.
+\usepackage[size=a3,orientation=landscape,scale=1.5]{beamerposter}
+\usetheme{LLT-poster}
+\usecolortheme{FIT}
+
+\usepackage[utf8]{inputenc}
+\usefonttheme{serif}
+\usefonttheme{professionalfonts}
+\usepackage{ebgaramond}
+\usepackage{ebgaramond-maths}
+
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning}
+
+\setbeamertemplate{bibliography entry title}{}
+\setbeamertemplate{bibliography entry author}{}
+\setbeamertemplate{bibliography entry location}{}
+\setbeamertemplate{bibliography item}{}
+\setbeamercolor*{bibliography entry title}{fg=black}
+\setbeamercolor*{bibliography entry author}{fg=black}
+\setbeamercolor*{bibliography entry location}{fg=black}
+\setbeamercolor*{bibliography entry note}{fg=black}
+
+% [short author] is printed under the names in typewriter font (e.g. your FIT logins).
+\author[]{Mathias Aubry, Hadrien Chenal, Rayan Abd El Meguid}
+\title{POVa-Music: playing music with your hands in front of a webcam}
+\institute{Faculty of Information Technology, Brno University of Technology \,$\cdot$\, POVa project \,$\cdot$\, December 2026}
+
+\begin{document}
+\begin{frame}[fragile]\centering
+
+\begin{columns}[T]
+
+%%%% Column 1: goal, how to play, pipeline
+\begin{column}{.31\textwidth}
+
+\begin{block}{Goal}
+\begin{itemize}
+\item A musical instrument played \textbf{without touching anything}, with only a webcam and a laptop.
+\item Are the gestures recognised \textbf{correctly}?
+\item Does the sound follow \textbf{fast enough}?
+\end{itemize}
+\end{block}
+
+\begin{block}{How to play}
+\centering
+\includegraphics[width=.97\linewidth]{img/playing}
+
+\raggedright
+\begin{itemize}
+\item \textbf{Pitch hand}: its height picks one of 12 notes, its raised fingers add notes.
+\item \textbf{Volume hand}: its height sets the volume. Thumb up or down: octave. Two fingers: major or minor.
+\end{itemize}
+\end{block}
+
+\begin{block}{Pipeline}
+\centering
+\begin{tikzpicture}[
+    node distance=0.18cm,
+    box/.style={draw=fitblue, very thick, rounded corners=4pt, fill=white,
+                 text width=0.88\linewidth, align=left, inner sep=4pt},
+    lastbox/.style={box, fill=fitblue!15},
+    arr/.style={->, >=stealth, very thick, fitblue}]
+  \node[box] (t) {\textbf{1 Track}: MediaPipe finds 21 points per hand~\cite{Zhang:2020}};
+  \node[box, below=of t] (c) {\textbf{2 Count}: a finger is raised if its tip is far from the wrist (thumb: from the middle finger base)};
+  \node[box, below=of c] (f) {\textbf{3 Filter}: a new count must last 3 frames};
+  \node[lastbox, below=of f] (s) {\textbf{4 Play}: sine waves, 256-sample blocks};
+  \foreach \x/\y in {t/c, c/f, f/s} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\end{block}
+
+\begin{block}{Use of generative AI}
+\footnotesize
+\textbf{Claude Code}: finger count and sound tests, figures, drafts of the report and poster.
+\end{block}
+
+\end{column}
+
+%%%% Columns 2-3: gestures and results
+\begin{column}{.66\textwidth}
+
+\begin{block}{Each raised finger adds a note}
+\centering
+\includegraphics[width=.97\linewidth]{img/gestures}
+
+\raggedright\footnotesize
+Hand points found by the program on HaGRID images; fingers counted as raised in orange. Notes for the C zone in major mode.
+\end{block}
+
+\begin{columns}[T,totalwidth=\linewidth]
+
+\begin{column}{.315\linewidth}
+\begin{block}{Finger count: 84.5\,\% exact}
+\centering
+\includegraphics[width=.96\linewidth]{img/confusion}
+
+\raggedright\footnotesize
+\% of detected hands. HaGRID~\cite{Kapitanov:2024}, 6 gestures $\times$ 300 images.
+
+\normalsize\vspace{0.9em}
+\begin{itemize}
+\item Typical error: a \textbf{folded finger counted} as raised.
+\item MediaPipe misses 21\,\% of hands, and \textbf{44\,\% of fists}. Counting them as errors: 66.8\,\% exact.
+\end{itemize}
+\end{block}
+\end{column}
+
+\begin{column}{.315\linewidth}
+\begin{block}{Delay: about 0.1 to 0.3\,s}
+\centering
+\includegraphics[width=\linewidth]{img/latency}
+
+\raggedright\footnotesize
+Estimated from parts measured separately, on two computers. 10\,ms: \cite{Wessel:2002}.
+
+\normalsize\vspace{0.9em}
+\begin{itemize}
+\item The webcam gives only \textbf{20 images/s}: it costs more than the neural network (25\,ms).
+\end{itemize}
+\end{block}
+
+\begin{block}{Sound}
+\begin{itemize}
+\item \textbf{In tune}: error below 0.001 cent on all 60 notes.
+\item \textbf{Defect}: no fade when the number of notes changes, so clicks are likely.
+\end{itemize}
+\end{block}
+\end{column}
+
+\begin{column}{.315\linewidth}
+\begin{block}{Conclusions}
+\begin{itemize}
+\item \textbf{It works in real time}, for slow melodies and chords.
+\item \textbf{Open hand reliable, fist weak}: 99\,\% against 68\,\%.
+\item \textbf{Next}: one rule per finger, a faster camera, note fades.
+\end{itemize}
+\end{block}
+
+\begin{block}{User test}
+\begin{itemize}
+\item One person, no instructions: \textbf{lost at first}, then found the main controls alone.
+\item Mode changed by accident: their idea became our \textbf{3-frame filter}.
+\end{itemize}
+\end{block}
+
+\begin{block}{Limitations}
+\begin{itemize}
+\item Tested on photos, not on our video.
+\item Informal test with one user only.
+\end{itemize}
+\end{block}
+
+\begin{block}{References}
+\footnotesize
+\begin{thebibliography}{9}
+\bibitem[Zhang et al., 2020]{Zhang:2020} Zhang et al. (2020). MediaPipe Hands. arXiv:2006.10214.
+\bibitem[Kapitanov et al., 2024]{Kapitanov:2024} Kapitanov et al. (2024). HaGRID. WACV.
+\bibitem[Wessel and Wright, 2002]{Wessel:2002} Wessel \& Wright (2002). Intimate musical control of computers. CMJ 26(3).
+\end{thebibliography}
+\end{block}
+\end{column}
+
+\end{columns}
+
+\end{column}
+\end{columns}
+
+\end{frame}
+\end{document}
