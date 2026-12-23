@@ -1,0 +1,249 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,array,booktabs,graphicx,caption}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+\newcommand{\hit}[1]{\cellcolor{blue!18}\textbf{#1}}
+\newcommand{\miss}[1]{\cellcolor{orange!22}#1}
+
+\title{POVa-Music: a musical instrument played with hand gestures in front of a webcam}
+\author{Mathias Aubry \and Hadrien Chenal \and Rayan Abd El Meguid}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\section{Task definition}
+
+The goal is a standalone musical instrument played without touching anything. A webcam films the player, the program recognises the position and shape of both hands, and the sound is synthesised immediately. The input is a live RGB video stream and the output is a continuous audio signal. The player controls:
+\begin{itemize}\setlength{\itemsep}{0pt}
+  \item the \textbf{pitch}, one of the 12 semitones of an octave, with the height of the first hand;
+  \item the \textbf{volume}, with the height of the second hand;
+  \item the \textbf{number of notes} played together, with the shape of the first hand.
+\end{itemize}
+
+Two properties decide whether such an instrument is usable, and our evaluation follows them: gestures must be recognised \emph{correctly}, since each error is a wrong sound, and the \emph{latency} between gesture and sound must be short. We also let a user try the instrument without instructions.
+
+Our proposal had two hand shapes: open hand for a single note, fist for a chord. In the final version, each raised finger adds one note, so the program must count fingers from 0 to 5. We therefore evaluate both the original two-state problem and the finger count.
+
+\section{Existing solutions}
+
+Several projects share our goal of playing music with free hand movements. Table~\ref{tab:related} compares the closest ones with ours.
+
+\begin{table}[h]
+\centering\footnotesize
+\begin{tabular}{@{}l*{1}{>{\raggedright}p{2.9cm}}>{\raggedright}p{4.3cm}>{\raggedright\arraybackslash}p{4.7cm}@{}}
+\toprule
+Project & Sensor & Choice of the note & Several notes at once \\
+\midrule
+Theremin (1920) & two antennas & hand position, continuous & no \\
+Video theremin~\cite{cornell} & two cameras, coloured gloves & hand position, continuous & one voice per hand, up to 4 hands \\
+webcam-theremin~\cite{fennessy} & webcam & fingertip position, continuous or by semitone & not by gesture \\
+Air-Keys~\cite{han2014} & Leap Motion & finger press on a virtual keyboard & one note per finger \\
+MuGeVI~\cite{mugevi} & webcam & hand gesture and position & chords, depending on the mode \\
+AirGtr~\cite{airgtr} & webcam & number of fingers (5 notes) & note or chord, by opening the other hand \\
+\midrule
+\textbf{POVa-Music (ours)} & webcam & hand height, 12 semitones & 1 to 5 notes, by the number of fingers \\
+\bottomrule
+\end{tabular}
+\caption{Instruments played with free hand movements.}
+\label{tab:related}
+\end{table}
+
+\textbf{Theremins.} On a theremin, one hand controls the pitch and the other the volume, without contact. Logan and Renganathan~\cite{cornell} reproduced it with two cameras and a Raspberry Pi, and made it polyphonic. Their tracking relies on colour, so they wear coloured gloves and calibrate the system. It gives about 7 positions per second, and they report a significant latency. The open-source webcam-theremin~\cite{fennessy} needs only a webcam, thanks to MediaPipe, but by default it follows a single fingertip and ignores the shape of the hand.
+
+\textbf{Virtual keyboard.} Han and Gold~\cite{han2014} used the Leap Motion infrared sensor for Air-Keys, a keyboard played in the air. Keys that cannot be felt proved hard to hit, and lost fingers left notes stuck. Our instrument avoids small keys: the pitch depends on 12 wide zones, shown on the screen.
+
+\textbf{Hand gestures.} MuGeVI~\cite{mugevi} detects hand keypoints with neural networks and maps them to pitch, chords or effects, depending on the selected mode. The sound is produced by separate software, Max/MSP. AirGtr~\cite{airgtr}, a student project imitating a guitar, is the closest to ours, since it also counts fingers. Its authors first tried geometric rules on MediaPipe landmarks: a hand was found in only 65\,\% of their test images, and the count was right for 41\,\% of those. They then trained convolutional networks, which exceed 99\,\% on images similar to the training set, but were close to random guessing in new surroundings until more varied images were added.
+
+\textbf{Our position.} Like the recent projects, we need only a webcam. We combine the two-handed control of the theremin with a finger count that builds the chord, and we synthesise the sound ourselves instead of relying on external music software. We kept geometric rules, which need no training data, and we measure on a public dataset how far they can go.
+
+\section{Our solution}
+
+The program is written in Python. Figure~\ref{fig:pipeline} shows the processing chain. The hands are tracked by MediaPipe Hands~\cite{zhang2020}, which estimates 21 landmarks per hand from a single RGB image: a first network locates the palm, a second one places the landmarks. It runs asynchronously, so a slow detection never blocks the camera loop, and the sound is produced in a separate audio thread.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=5mm, >=Latex, font=\footnotesize,
+  b/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, inner xsep=5pt, fill=blue!6}]
+\node[b] (cam) {Webcam\\(OpenCV)};
+\node[b, right=of cam] (mp) {Hand landmarks\\(MediaPipe)};
+\node[b, right=of mp] (g) {Zone, finger count,\\thumb direction};
+\node[b, right=of g] (s) {Temporal\\filter};
+\node[b, right=of s] (a) {Synthesis\\(NumPy)};
+\node[b, right=of a] (o) {Speakers\\(sounddevice)};
+\foreach \x/\y in {cam/mp,mp/g,g/s,s/a,a/o} \draw[->] (\x)--(\y);
+\end{tikzpicture}
+\caption{Processing chain, from the image to the sound.}
+\label{fig:pipeline}
+\end{figure}
+
+\textbf{Pitch and volume.} The position of a hand is the base of its middle finger, which moves little when the fingers fold. With $y\in[0,1]$ its height in the image (0 at the top), the image is divided into 12 horizontal zones, $z = 11-\lfloor 12y \rfloor$, from C at the bottom to B at the top. The note frequency follows equal temperament, where $s$ is the octave shift:
+\begin{equation}
+f = 440\cdot 2^{(z-9)/12+s}\ \text{Hz}, \qquad s\in\{-2,\dots,2\}.
+\end{equation}
+The volume is $1-y$ for the second hand.
+
+\textbf{Finger count.} Distances are divided by the hand size $h$ (wrist to middle finger base), so the rules do not depend on the distance to the camera. One of the four long fingers is raised when its tip is farther than $1.0\,h$ from the wrist. The thumb folds towards the palm rather than the wrist, so it has its own rule: it is raised when its tip is farther than $0.7\,h$ from the middle finger base. A hand with no raised finger is a fist.
+
+\textbf{Notes and chords.} With $n$ raised fingers, the $n$ first notes of a ninth chord are played: 0, 4, 7, 11 and 14 semitones above the root in major mode, or 0, 3, 7, 10 and 14 in minor mode. One finger gives a single note, three a triad, and a fist gives silence.
+
+\textbf{Commands of the volume hand.} Two raised fingers switch between major and minor. A thumb up or down shifts the octave by one step. The thumb direction is the vertical distance between the thumb tip and the base of the little finger, with a threshold of $0.9\,h$. Closing this hand locks the volume at its last value, so the player can then move or rest it. The volume is also frozen while the hand shows two fingers.
+
+\textbf{Temporal filter.} A new finger count is accepted only after 3 consecutive identical frames, an idea that came from our user test (Section~\ref{sec:user}). While a change is pending, the volume stays frozen. The first count is accepted at once when a hand enters the image. An octave shift needs 5 frames. The pitch is not filtered, because this would delay every note.
+
+\textbf{Sound synthesis.} Each note is a sine wave computed in blocks of 256 samples. The phase is kept from one block to the next, and frequency and volume move gradually to their new values. On Windows we use the WASAPI interface, whose output latency on our test machine is 23.5\,ms, against 104.5\,ms for the default one (MME).
+
+\section{Experiments and results}
+
+\subsection{Gesture recognition}
+\label{sec:gestures}
+
+\textbf{Protocol.} HaGRID~\cite{kapitanov2024} is a dataset of about 554\,800 images covering 18 hand gestures. We used a public sample with images reduced to 384p~\cite{mills}. For each class, we took the first 300 images, cropped the annotated hand with a 25\,\% margin, ran MediaPipe on the crop, and applied our rules. The threshold of the thumb was chosen on other images of the dataset (from the 300th onwards), so the test images were not used for tuning. \emph{Detected hands} measures our rules alone. \emph{All images} counts a missed hand as an error, and so measures the complete system.
+
+\textbf{Fist or open hand.} Our first thumb rule compared the distances of the thumb tip and the thumb joint to the index base. It recognised only 37\,\% of the detected fists, because the thumb was counted as raised in 98 of the 105 errors. Table~\ref{tab:fist} shows the gain with the current rule. An open hand was never taken for a fist.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+ & First thumb rule & Current thumb rule \\
+\midrule
+Fists recognised (detected hands) & 37.1\,\% (62/167) & \textbf{68.3\,\%} (114/167) \\
+Open hands recognised (detected hands) & 100\,\% (272/272) & 100\,\% (272/272) \\
+Accuracy, detected hands & 76.1\,\% (334/439) & \textbf{87.9\,\%} (386/439) \\
+Accuracy, all images & 55.7\,\% (334/600) & \textbf{64.3\,\%} (386/600) \\
+\bottomrule
+\end{tabular}
+\caption{Fist against open hand, 300 images per class.}
+\label{tab:fist}
+\end{table}
+
+\textbf{Finger count.} We extended the test to six HaGRID classes, one for each count from 0 to 5 (Table~\ref{tab:count}). On detected hands, the count is exact in 84.5\,\% of the cases, and either exact or off by one finger in 96.4\,\%. Over all images, it is exact in 66.8\,\% of the cases.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & & \multicolumn{6}{c}{Fingers counted} & \multicolumn{2}{c}{Exact count} \\
+\cmidrule(lr){3-8}\cmidrule(lr){9-10}
+Class (true count) & Detected & 0 & 1 & 2 & 3 & 4 & 5 & Detected & All images \\
+\midrule
+fist (0)  & 167 & \hit{114} & \miss{42} & 4 & 2 & 4 & 1 & 68.3\,\% & 38.0\,\% \\
+one (1)   & 245 & 3 & \hit{189} & \miss{36} & 14 & 2 & 1 & 77.1\,\% & 63.0\,\% \\
+peace (2) & 254 & 0 & 2 & \hit{222} & \miss{21} & 8 & 1 & 87.4\,\% & 74.0\,\% \\
+three (3) & 233 & 0 & 0 & 1 & \hit{169} & \miss{52} & 11 & 72.5\,\% & 56.3\,\% \\
+four (4)  & 252 & 0 & 1 & 2 & 0 & \hit{238} & 11 & 94.4\,\% & 79.3\,\% \\
+palm (5)  & 272 & 0 & 0 & 0 & 0 & 2 & \hit{270} & 99.3\,\% & 90.0\,\% \\
+\midrule
+Total     & 1423 & & & & & & & \textbf{84.5\,\%} & \textbf{66.8\,\%} \\
+\bottomrule
+\end{tabular}
+\caption{Raised fingers counted for each gesture, 300 images per class (1800 in total). Correct counts are in blue, the most frequent errors in orange.}
+\label{tab:count}
+\end{table}
+
+The errors go almost always in the same direction: a folded finger is counted as raised. In 31 of the 53 fist errors, only the index is counted. For the ``three'' gesture, the main error is the folded little finger (38 of 64). The single distance threshold used for the four long fingers is therefore too permissive. AirGtr obtained 41\,\% with its own geometric rules, but on different images, so the two results cannot be compared directly. As a reference on HaGRID itself, its authors report an F1-score of 98.3\,\% for a ResNeXt-50 network trained to classify the 18 gestures.
+
+The other cause is detection: MediaPipe finds 79.1\,\% of the hands overall, but only 55.7\,\% of the fists. Small still images are probably harder than our 1080p video, where a hand is followed from frame to frame, so these figures are likely pessimistic for detection.
+
+\textbf{Thumb commands.} On detected hands, 95.3\,\% of the thumbs up (181/190) and 90.2\,\% of the thumbs down (166/184) are recognised. A fist or an open hand triggers a false command in less than 1\,\% of the images. However, 10.7\,\% of the thumb gestures (40/374) are also counted as two raised fingers. If this lasts 3 frames, the program also switches between major and minor.
+
+\subsection{Latency}
+
+\textbf{Hand tracking.} We measured the time between sending an image to MediaPipe and receiving the result, with a 1080p webcam on a laptop (Table~\ref{tab:latency}). Each condition was recorded once, for 22 to 33 seconds, with the version of 16 November.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Condition & Median & Mean & 95th percentile & Frames lost \\
+\midrule
+No hands, plugged in   & 18.7\,ms & 20.4\,ms & 30.2\,ms & 0.2\,\% \\
+Both hands, plugged in & 25.2\,ms & 29.4\,ms & 44.5\,ms & 0\,\% \\
+No hands, on battery   & 49.5\,ms & 46.9\,ms & 59.5\,ms & 0.8\,\% \\
+Both hands, on battery & 90.3\,ms & 88.5\,ms & 128.8\,ms & 25.5\,\% \\
+\bottomrule
+\end{tabular}
+\caption{Latency of hand tracking.}
+\label{tab:latency}
+\end{table}
+
+The laptop must be plugged in: on battery, the latency is 2 to 4 times higher and a quarter of the frames are lost with both hands visible. The camera is the other limit. It announces 30 images per second but delivers about 20, that is, one image every 50\,ms.
+
+\textbf{From gesture to sound.} We did not measure the complete chain directly. Table~\ref{tab:budget} estimates it from the measured parts, for a plugged-in laptop. The tracking result of an image is read when the next one arrives, so tracking costs one full camera interval even if MediaPipe answers in 25\,ms.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lr}
+\toprule
+Step & Average delay \\
+\midrule
+Waiting for the next image (0 to 50\,ms) & 25\,ms \\
+Tracking, result read at the next image & 50\,ms \\
+Audio block and output (WASAPI) & 29\,ms \\
+\midrule
+\textbf{Change of note} & \textbf{about 105\,ms} \\
+Change of finger count (2 more frames for the filter) & about 205\,ms \\
+Octave shift (4 more frames for the filter) & about 305\,ms \\
+\bottomrule
+\end{tabular}
+\caption{Estimated delay between a gesture and the start of the sound change. The internal delay of the camera is not included. Tracking and audio were measured on two different computers.}
+\label{tab:budget}
+\end{table}
+
+Wessel and Wright~\cite{wessel2002} place the acceptable upper bound for the audible reaction to a gesture at 10\,ms. We are about ten times above it, and a webcam at 30 images per second already exceeds it between two images. The instrument suits slow melodies and sustained chords, not fast rhythms. Most of the delay comes from the camera rate and from the filter, not from the neural network or the audio.
+
+\subsection{Sound synthesis}
+
+We tested the synthesis alone, by computing its signal without a sound card at 48\,kHz.
+\begin{itemize}\setlength{\itemsep}{0pt}
+  \item \textbf{Pitch:} over the 60 playable notes, the error is below 0.001 cent (a semitone is 100 cents).
+  \item \textbf{Transitions:} the longest pitch change (C to B) takes 32\,ms to come within 5 cents of the new note. The volume takes 80\,ms to reach 90\,\% of its target.
+  \item \textbf{Computation:} a block of 5 notes takes 0.07\,ms on average, for 5.3\,ms available.
+  \item \textbf{Defect found:} when the finger count changes, notes start and stop without a fade. At full volume the signal can jump by 1.33 between two samples (5 notes to 1), against 0.03 for a steady note. Such jumps typically produce audible clicks.
+\end{itemize}
+
+\subsection{User test}
+\label{sec:user}
+
+One person tried the instrument freely, before the filter on the finger count was added. They were told only that they could make sounds with their hands and control them in various ways, and were then asked to explain every function they could find. Nothing was measured.
+\begin{itemize}\setlength{\itemsep}{0pt}
+  \item \textbf{Hard to start:} at first the user was lost. It was not clear what each hand does, nor how height and fingers relate to the sound.
+  \item \textbf{Possible to learn alone:} by trial and error, without help, they found the pitch, the number of notes, the volume and its lock, and the change between major and minor.
+  \item \textbf{Accidental commands:} the mode sometimes changed by mistake, for example when the volume hand passed through two fingers while changing shape.
+\end{itemize}
+
+The user suggested waiting for a gesture to be seen on several consecutive frames, which became our 3-frame filter. It costs about 100\,ms per change of finger count (Table~\ref{tab:budget}). We have not repeated the test with the filter. It removes short errors, but not a thumb gesture that is steadily read as two fingers (Section~\ref{sec:gestures}).
+
+\section{Conclusion}
+
+We built a complete instrument that runs in real time on a laptop with an ordinary webcam. It plays accurate notes over five octaves, with chords of up to five notes and two modes. The open hand is recognised very reliably. A user discovered the main controls without help, but was lost at first. The other weak points are the closed hand, often missed or miscounted, and a delay of about 100\,ms for a note and 200\,ms for a chord change.
+
+Our evaluation has limits: gestures were tested on still images rather than on our own video, latency was measured in one session per condition on an earlier version, and the user test was informal, with a single person. The results suggest five improvements, in this order:
+\begin{enumerate}\setlength{\itemsep}{0pt}
+  \item replace the single distance threshold by a rule for each finger, for example its bending angle, or by a small classifier trained on the landmarks;
+  \item use a camera that really delivers 30 or 60 images per second, which shortens every step that waits for an image, including the filter;
+  \item show the role of each hand and the available gestures on the screen, to help beginners;
+  \item fade each note in and out to remove the clicks;
+  \item ignore the two-finger command while a thumb command is detected.
+\end{enumerate}
+
+\begin{thebibliography}{9}\small\raggedright\setlength{\itemsep}{1pt}
+\bibitem{cornell} A.~Logan, S.~Renganathan. \emph{Video-Based Polyphonic Theremin}. ECE~5725 project, Cornell University, 2020. \url{https://courses.ece.cornell.edu/ece5990/ECE5725_Fall2020_Projects/Dec_17_Demo/Theremin/html/index.html}
+\bibitem{fennessy} E.~Fennessy. \emph{webcam-theremin}. \url{https://github.com/eoinfennessy/webcam-theremin}
+\bibitem{han2014} J.~Han, N.~Gold. Lessons Learned in Exploring the Leap Motion Sensor for Gesture-based Instrument Design. \emph{Proc. NIME}, pp.~371--374, 2014.
+\bibitem{mugevi} Y.~Yang, Z.~Wang, Z.~Li. MuGeVI: A Multi-Functional Gesture-Controlled Virtual Instrument. \emph{Proc. NIME}, pp.~536--541, 2023.
+\bibitem{airgtr} S.~Mion, J.~Rubenstein. \emph{A.I.R.G.T.R.: Artificial Intelligence for Real-time Gesture-based Tonal Rendering}. CS231N project, Stanford University. \url{https://cs231n.stanford.edu/papers/text_file_840587651-CS231N_Project-7.pdf}
+\bibitem{zhang2020} F.~Zhang et al. MediaPipe Hands: On-device Real-time Hand Tracking. \emph{arXiv:2006.10214}, 2020.
+\bibitem{kapitanov2024} A.~Kapitanov et al. HaGRID -- HAnd Gesture Recognition Image Dataset. \emph{Proc. WACV}, pp.~4572--4581, 2024.
+\bibitem{wessel2002} D.~Wessel, M.~Wright. Problems and Prospects for Intimate Musical Control of Computers. \emph{Computer Music Journal}, 26(3), 2002.
+\bibitem{mills} C.~Mills. \emph{hagrid-sample-30k-384p}. \url{https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p}
+\end{thebibliography}
+\end{document}
